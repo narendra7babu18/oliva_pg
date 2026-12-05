@@ -51,7 +51,7 @@ This repository includes a Render Blueprint (`render.yaml`) for a free Node web 
 3. Use a Supabase free project for PostgreSQL; Render's web service does not provide a persistent disk on the free tier. Run `database/supabase-setup.sql` in the Supabase SQL Editor before using the app.
 4. Enter the Supabase session-pooler URI as `DATABASE_URL` when Render asks for it. Render generates `AUTH_SECRET`; after the first deploy, set `NEXT_PUBLIC_APP_URL` to the deployed `https://<service-name>.onrender.com` URL and redeploy.
 
-The free web service may sleep when idle and take time to wake up. Keep resident records in PostgreSQL, not the local Excel workbook or the service filesystem: Render's free filesystem is ephemeral. Free-tier availability and limits are subject to Render and Supabase terms; avoid enabling paid resources to keep the bill at zero.
+The free web service may sleep after 15 minutes without traffic and take about a minute to wake up. Keep resident records in PostgreSQL, not the local Excel workbook or the service filesystem: Render's free filesystem is ephemeral. Render states that free instances are intended for testing and hobby projects, not production applications; do not rely on this setup for live resident operations. Free-tier availability and limits are subject to Render and Supabase terms; avoid enabling paid resources to keep the bill at zero.
 
 ## Main routes
 
