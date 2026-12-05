@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getActiveSessionUser } from "@/lib/authorization";
+import { getDatabaseErrorMessage } from "@/lib/database";
 import { appendExcel, readExcel } from "@/lib/excel";
 
 const categories = new Set([
@@ -19,7 +20,7 @@ export async function GET(request: NextRequest) {
     user = await getActiveSessionUser(token);
   } catch (error) {
     console.error("Complaint authorization failed:", error);
-    return NextResponse.json({ error: "Authentication database is unavailable." }, { status: 503 });
+    return NextResponse.json({ error: getDatabaseErrorMessage(error) }, { status: 503 });
   }
   if (!user || user.role !== "resident") {
     return NextResponse.json({ error: "Sign in to view or submit complaints." }, { status: 401 });
@@ -44,7 +45,7 @@ export async function POST(request: NextRequest) {
     user = await getActiveSessionUser(token);
   } catch (error) {
     console.error("Complaint authorization failed:", error);
-    return NextResponse.json({ error: "Authentication database is unavailable." }, { status: 503 });
+    return NextResponse.json({ error: getDatabaseErrorMessage(error) }, { status: 503 });
   }
   if (!user || user.role !== "resident") {
     return NextResponse.json({ error: "Sign in to view or submit complaints." }, { status: 401 });

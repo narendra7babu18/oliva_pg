@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getActiveSessionUser } from "@/lib/authorization";
-import { getPool } from "@/lib/database";
+import { getDatabaseErrorMessage, getPool } from "@/lib/database";
 import { appendExcel, readExcel } from "@/lib/excel";
 
 const monthlyRates = {
@@ -18,7 +18,7 @@ export async function GET(request: NextRequest) {
     user = await getActiveSessionUser(token);
   } catch (error) {
     console.error("Joining application authorization failed:", error);
-    return NextResponse.json({ error: "Authentication database is unavailable." }, { status: 503 });
+    return NextResponse.json({ error: getDatabaseErrorMessage(error) }, { status: 503 });
   }
   if (!user || user.role !== "resident") {
     return NextResponse.json({ error: "Sign in to view your joining application." }, { status: 401 });
@@ -55,7 +55,7 @@ export async function POST(request: NextRequest) {
     user = await getActiveSessionUser(token);
   } catch (error) {
     console.error("Joining application authorization failed:", error);
-    return NextResponse.json({ error: "Authentication database is unavailable." }, { status: 503 });
+    return NextResponse.json({ error: getDatabaseErrorMessage(error) }, { status: 503 });
   }
   if (!user || user.role !== "resident") {
     return NextResponse.json({ error: "Sign in before submitting a joining application." }, { status: 401 });

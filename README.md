@@ -10,13 +10,12 @@ The app uses PostgreSQL user IDs and passwords. It does not use Google login and
 - Resident account creation at `/login` collects account credentials and joining details together.
 - Residents, supervisors, and owners can update their login ID, name, or password from **My account** while signed in.
 - All account types can recover a forgotten password with a one-time recovery code generated in **My account**. The code is shown once, so users must save it before losing access.
-- Owners can create resident, supervisor, and additional owner accounts from the dashboard's **Create user account** menu.
-- Supervisors can create resident accounts only.
+- Owners can create resident, supervisor, and additional owner accounts from the dashboard's **Create user account** menu. Account creation is owner-only.
 - PostgreSQL enforces a maximum of two active owners and five active supervisors.
 - Passwords are bcrypt-hashed, and authenticated sessions use signed HTTP-only cookies.
 - Owners can view and export usernames and account details from `/owner/users`. Passwords and password hashes are never shown or exported.
-- The owner management directory shows resident payment and complaint status, supervisor account details, complaint resolution, and supervisor supply requests. Owners can deactivate resident accounts and update recorded payment, complaint, and request statuses.
-- Supervisors can submit supply/support requests from their dashboard. Owner Excel exports include account, payment, complaint, and supervisor-request sheets.
+- The owner management directory supports resident search and deactivation, monthly payment records, complaint assignment, and final closure of work completed by a supervisor. Deactivated residents remain visible in a removed-residents view. Residents see their payment history and the number of distinct rent months recorded as paid.
+- Supervisors can search the account directory and update their assigned complaints as incomplete or completed for owner review. Owners close completed work. Owner Excel exports include account, payment, complaint, and supervisor-request sheets.
 
 ## Supabase database setup
 
@@ -33,6 +32,8 @@ The app uses PostgreSQL user IDs and passwords. It does not use Google login and
    ```
 
 6. Start the app and open `http://localhost:3000`. Residents can create an account from the login page. An existing owner account is required to create owner/supervisor accounts; first-owner provisioning must be performed by a trusted database administrator.
+
+If the app reports that PostgreSQL rejected its credentials, reset or verify the database password in Supabase, update the URI in `frontend/.env.local`, and restart the development server. Do not paste the connection URI into chat or commit it.
 
 Do not put the Supabase connection URI in browser code or commit it. The app uses it only on the server. Keep database access limited to the owner-facing app screens; direct client API access is disabled by the security SQL. Project administrators in Supabase still have database-admin access.
 
@@ -58,7 +59,7 @@ The free web service may sleep after 15 minutes without traffic and take about a
 - Public website: `/`
 - Login and resident registration: `/login`
 - Account creation and login: `/login`
-- User management: `/manage-users` (owner/supervisor only)
+- User management: `/manage-users` (owner only)
 - Resident dashboard: `/dashboard`
 - Joining details are collected during resident account creation.
 - Complaint form: `/complaint`

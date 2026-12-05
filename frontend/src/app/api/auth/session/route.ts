@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createSessionToken, sessionCookie } from "@/auth";
 import { getActiveSessionUser } from "@/lib/authorization";
+import { getDatabaseErrorMessage } from "@/lib/database";
 
 export async function GET(request: NextRequest) {
   const token = request.cookies.get("oliva_session")?.value;
@@ -15,6 +16,6 @@ export async function GET(request: NextRequest) {
     return response;
   } catch (error) {
     console.error("Session account check failed:", error);
-    return NextResponse.json({ error: "Authentication database is unavailable." }, { status: 503 });
+    return NextResponse.json({ error: getDatabaseErrorMessage(error) }, { status: 503 });
   }
 }

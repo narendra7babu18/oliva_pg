@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getActiveSessionUser } from "@/lib/authorization";
+import { getDatabaseErrorMessage } from "@/lib/database";
 
 export async function proxy(request: NextRequest) {
   const path = request.nextUrl.pathname;
@@ -16,7 +17,7 @@ export async function proxy(request: NextRequest) {
     user = await getActiveSessionUser(token);
   } catch (error) {
     console.error("Route authorization failed:", error);
-    return NextResponse.json({ error: "Authentication database is unavailable." }, { status: 503 });
+    return NextResponse.json({ error: getDatabaseErrorMessage(error) }, { status: 503 });
   }
   const dashboardForRole = (role: string) => role === "owner"
     ? "/owner"
@@ -31,7 +32,7 @@ export async function proxy(request: NextRequest) {
         && ((user.role === "resident"
           && ["/dashboard", "/joining", "/my-complaints", "/complaint", "/account"].some(prefix => callbackUrl.startsWith(prefix)))
           || (user.role === "supervisor"
-            && ["/supervisor", "/manage-users", "/account"].some(prefix => callbackUrl.startsWith(prefix)))
+            && ["/supervisor", "/owner/users", "/account"].some(prefix => callbackUrl.startsWith(prefix)))
           || (user.role === "owner"
             && ["/owner", "/manage-users", "/account"].some(prefix => callbackUrl.startsWith(prefix))));
       const destination = permittedCallback && callbackUrl
@@ -47,8 +48,9 @@ export async function proxy(request: NextRequest) {
       || (path.startsWith("/joining") || path.startsWith("/my-complaints") || path.startsWith("/complaint"))
         && user.role !== "resident"
       || path.startsWith("/owner") && user.role !== "owner"
+        && !(path.startsWith("/owner/users") && user.role === "supervisor")
       || path.startsWith("/supervisor") && user.role !== "supervisor"
-      || path.startsWith("/manage-users") && !["owner", "supervisor"].includes(user.role)) {
+      || path.startsWith("/manage-users") && user.role !== "owner") {
       return NextResponse.redirect(new URL(dashboardForRole(user.role), request.url));
     }
 
@@ -57,8 +59,9 @@ export async function proxy(request: NextRequest) {
       || path.startsWith("/my-complaints")
       || path.startsWith("/joining")
       || path.startsWith("/complaint")
-      || path.startsWith("/manage-users") && ["owner", "supervisor"].includes(user.role)
+      || path.startsWith("/manage-users") && user.role === "owner"
       || path.startsWith("/owner") && user.role === "owner"
+      || path.startsWith("/owner/users") && user.role === "supervisor"
       || path.startsWith("/supervisor") && user.role === "supervisor";
     if (allowed) return NextResponse.next();
   }

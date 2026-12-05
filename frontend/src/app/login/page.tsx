@@ -92,7 +92,7 @@ export default function LoginPage() {
       const roleHome = result.role === "owner" ? "/owner" : result.role === "supervisor" ? "/supervisor" : "/dashboard";
       const allowedCallback = callbackUrl?.startsWith("/") && !callbackUrl.startsWith("//")
         && ((result.role === "resident" && ["/dashboard", "/my-complaints", "/complaint", "/account"].some(prefix => callbackUrl.startsWith(prefix)))
-          || (result.role === "supervisor" && ["/supervisor", "/manage-users", "/account"].some(prefix => callbackUrl.startsWith(prefix)))
+          || (result.role === "supervisor" && ["/supervisor", "/owner/users", "/account"].some(prefix => callbackUrl.startsWith(prefix)))
           || (result.role === "owner" && ["/owner", "/manage-users", "/account"].some(prefix => callbackUrl.startsWith(prefix))));
       router.replace(allowedCallback && callbackUrl ? callbackUrl : roleHome);
       router.refresh();

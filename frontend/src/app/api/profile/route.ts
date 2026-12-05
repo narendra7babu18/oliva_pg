@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getActiveSessionUser } from "@/lib/authorization";
-import { getPool } from "@/lib/database";
+import { getDatabaseErrorMessage, getPool } from "@/lib/database";
 
 export async function GET(request: NextRequest) {
   const token = request.cookies.get("oliva_session")?.value;
@@ -9,7 +9,7 @@ export async function GET(request: NextRequest) {
     user = await getActiveSessionUser(token);
   } catch (error) {
     console.error("Profile authorization failed:", error);
-    return NextResponse.json({ error: "Authentication database is unavailable." }, { status: 503 });
+    return NextResponse.json({ error: getDatabaseErrorMessage(error) }, { status: 503 });
   }
   if (!user || user.role !== "resident") {
     return NextResponse.json({ error: "Resident access is required." }, { status: 403 });

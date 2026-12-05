@@ -2,8 +2,9 @@ import crypto from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
 import * as XLSX from "xlsx";
 import { getActiveSessionUser } from "@/lib/authorization";
-import { getPool } from "@/lib/database";
-import { readExcel, updateExcel } from "@/lib/excel";
+import { getDatabaseErrorMessage, getPool } from "@/lib/database";
+import { getPaymentMonth } from "@/lib/payment-history";
+import { appendExcel, readExcel, updateExcel } from "@/lib/excel";
 
 export async function GET(request: NextRequest) {
   const token = request.cookies.get("oliva_session")?.value;
@@ -70,6 +71,7 @@ export async function GET(request: NextRequest) {
         "Resident ID": record["Resident ID"] ?? "",
         Resident: resident?.display_name ?? record.Resident ?? "",
         "Login ID": resident?.username ?? "",
+        "Billing Month": getPaymentMonth(record),
         Amount: record.Amount ?? "",
         Status: record.Status ?? "Unpaid",
         Timestamp: record.Timestamp ?? "",
@@ -130,7 +132,7 @@ export async function GET(request: NextRequest) {
     }, { headers: { "Cache-Control": "private, no-store" } });
   } catch (error) {
     console.error("Owner account list failed:", error);
-    return NextResponse.json({ error: "Could not load accounts. Check database setup." }, { status: 503 });
+    return NextResponse.json({ error: getDatabaseErrorMessage(error) }, { status: 503 });
   }
 }
 
@@ -240,5 +242,65 @@ export async function PATCH(request: NextRequest) {
   } catch (error) {
     console.error("Owner status update failed:", error);
     return NextResponse.json({ error: "Could not update the record." }, { status: 503 });
+  }
+}
+
+export async function POST(request: NextRequest) {
+  const token = request.cookies.get("oliva_session")?.value;
+  try {
+    const owner = await getActiveSessionUser(token);
+    if (owner?.role !== "owner") {
+      return NextResponse.json({ error: "Owner access is required to record payments." }, { status: 403 });
+    }
+
+    let body: unknown;
+    try {
+      body = await request.json();
+    } catch {
+      return NextResponse.json({ error: "Submit valid payment details." }, { status: 400 });
+    }
+    if (!body || typeof body !== "object" || Array.isArray(body)) {
+      return NextResponse.json({ error: "Submit valid payment details." }, { status: 400 });
+    }
+
+    const values = body as { residentId?: unknown; month?: unknown; amount?: unknown; status?: unknown };
+    const residentId = typeof values.residentId === "string" ? values.residentId : "";
+    const month = typeof values.month === "string" ? values.month : "";
+    const amount = typeof values.amount === "number" ? values.amount : Number(values.amount);
+    const status = values.status === "Paid" || values.status === "Unpaid" ? values.status : "";
+    if (!residentId || !/^\d{4}-(0[1-9]|1[0-2])$/.test(month)
+      || !Number.isFinite(amount) || amount <= 0 || amount > 10000000 || !status) {
+      return NextResponse.json({ error: "Choose a resident, month, valid amount, and payment status." }, { status: 400 });
+    }
+
+    const resident = await getPool().query(
+      `SELECT u.display_name FROM users u
+       JOIN roles r ON r.id = u.role_id
+       WHERE u.id = $1 AND r.name = 'resident' AND u.status = 'active'`,
+      [residentId],
+    );
+    if (resident.rowCount !== 1) {
+      return NextResponse.json({ error: "Active resident account was not found." }, { status: 404 });
+    }
+    if (readExcel("Payments").some(record =>
+      String(record["Resident ID"] ?? "") === residentId && getPaymentMonth(record) === month,
+    )) {
+      return NextResponse.json({ error: "A payment record already exists for that resident and month." }, { status: 409 });
+    }
+
+    const paymentId = `PAY-${crypto.randomUUID()}`;
+    appendExcel("Payments", {
+      Timestamp: new Date().toISOString(),
+      "Payment ID": paymentId,
+      "Resident ID": residentId,
+      Resident: resident.rows[0].display_name,
+      "Billing Month": month,
+      Amount: amount,
+      Status: status,
+    });
+    return NextResponse.json({ paymentId, status }, { status: 201 });
+  } catch (error) {
+    console.error("Owner payment creation failed:", error);
+    return NextResponse.json({ error: getDatabaseErrorMessage(error) }, { status: 503 });
   }
 }

@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ChevronDown, Settings, User, Users } from "lucide-react";
 import LogoutButton from "@/components/LogoutButton";
 
@@ -11,9 +11,26 @@ type ProfileMenuProps = {
 
 export default function ProfileMenu({ role }: ProfileMenuProps) {
   const [open, setOpen] = useState(false);
+  const menuRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    function closeOnOutsideClick(event: PointerEvent) {
+      if (event.target instanceof Node && !menuRef.current?.contains(event.target)) setOpen(false);
+    }
+    function closeOnEscape(event: KeyboardEvent) {
+      if (event.key === "Escape") setOpen(false);
+    }
+    document.addEventListener("pointerdown", closeOnOutsideClick);
+    document.addEventListener("keydown", closeOnEscape);
+    return () => {
+      document.removeEventListener("pointerdown", closeOnOutsideClick);
+      document.removeEventListener("keydown", closeOnEscape);
+    };
+  }, [open]);
 
   return (
-    <div className="relative">
+    <div className="relative" ref={menuRef}>
       <button
         type="button"
         onClick={() => setOpen(value => !value)}
@@ -41,7 +58,9 @@ export default function ProfileMenu({ role }: ProfileMenuProps) {
             </Link>
           )}
           <div className="my-1 border-t border-[#e5e7eb]" />
-          <LogoutButton className="flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left text-sm font-bold text-red-700 hover:bg-red-50 disabled:opacity-60" />
+          <div onClick={() => setOpen(false)}>
+            <LogoutButton className="flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left text-sm font-bold text-red-700 hover:bg-red-50 disabled:opacity-60" />
+          </div>
         </div>
       )}
     </div>

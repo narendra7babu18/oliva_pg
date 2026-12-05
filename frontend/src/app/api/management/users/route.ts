@@ -3,7 +3,7 @@ import crypto from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
 import type { PoolClient } from "pg";
 import { getActiveSessionUser } from "@/lib/authorization";
-import { getPool, isAccountLimitViolation, isUniqueViolation } from "@/lib/database";
+import { getDatabaseErrorMessage, getPool, isAccountLimitViolation, isUniqueViolation } from "@/lib/database";
 
 export async function POST(request: NextRequest) {
   const token = request.cookies.get("oliva_session")?.value;
@@ -12,7 +12,7 @@ export async function POST(request: NextRequest) {
     actor = await getActiveSessionUser(token);
   } catch (error) {
     console.error("Management account authorization failed:", error);
-    return NextResponse.json({ error: "Authentication database is unavailable." }, { status: 503 });
+    return NextResponse.json({ error: getDatabaseErrorMessage(error) }, { status: 503 });
   }
   if (!actor || actor.role !== "owner") {
     return NextResponse.json({ error: "Owner access is required to create management accounts." }, { status: 403 });

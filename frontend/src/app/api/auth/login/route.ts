@@ -1,7 +1,7 @@
 import bcrypt from "bcryptjs";
 import { NextRequest, NextResponse } from "next/server";
 import { createSessionToken, sessionCookie, type AppRole } from "@/auth";
-import { getPool } from "@/lib/database";
+import { getDatabaseErrorMessage, getPool } from "@/lib/database";
 
 export async function POST(request: NextRequest) {
   const body = await request.json();
@@ -39,6 +39,6 @@ export async function POST(request: NextRequest) {
     return response;
   } catch (error) {
     console.error("Login failed:", error);
-    return NextResponse.json({ error: "Authentication database is unavailable." }, { status: 503 });
+    return NextResponse.json({ error: getDatabaseErrorMessage(error) }, { status: 503 });
   }
 }

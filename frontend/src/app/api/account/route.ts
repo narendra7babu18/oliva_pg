@@ -4,7 +4,7 @@ import { NextRequest, NextResponse } from "next/server";
 import type { PoolClient } from "pg";
 import { createSessionToken, sessionCookie } from "@/auth";
 import { getActiveSessionUser } from "@/lib/authorization";
-import { getPool, isUniqueViolation } from "@/lib/database";
+import { getDatabaseErrorMessage, getPool, isUniqueViolation } from "@/lib/database";
 
 async function getAccount(request: NextRequest) {
   return getActiveSessionUser(request.cookies.get(sessionCookie.name)?.value);
@@ -20,7 +20,7 @@ export async function GET(request: NextRequest) {
     );
   } catch (error) {
     console.error("Account retrieval failed:", error);
-    return NextResponse.json({ error: "Could not load your account." }, { status: 503 });
+    return NextResponse.json({ error: getDatabaseErrorMessage(error) }, { status: 503 });
   }
 }
 
@@ -30,7 +30,7 @@ export async function PATCH(request: NextRequest) {
     user = await getAccount(request);
   } catch (error) {
     console.error("Account authorization failed:", error);
-    return NextResponse.json({ error: "Authentication database is unavailable." }, { status: 503 });
+    return NextResponse.json({ error: getDatabaseErrorMessage(error) }, { status: 503 });
   }
   if (!user) return NextResponse.json({ error: "Sign in to update your account." }, { status: 401 });
 
@@ -102,7 +102,7 @@ export async function POST(request: NextRequest) {
     user = await getAccount(request);
   } catch (error) {
     console.error("Recovery-code authorization failed:", error);
-    return NextResponse.json({ error: "Authentication database is unavailable." }, { status: 503 });
+    return NextResponse.json({ error: getDatabaseErrorMessage(error) }, { status: 503 });
   }
   if (!user) return NextResponse.json({ error: "Sign in to create a recovery code." }, { status: 401 });
 

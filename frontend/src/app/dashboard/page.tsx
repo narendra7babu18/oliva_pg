@@ -1,9 +1,9 @@
 "use client";
 import Image from "next/image";
 import Link from "next/link";
-import { useEffect, useState } from "react";
-import { Bell, BedDouble, IndianRupee, Wrench, Sparkles, Droplets, Wifi, Zap, Home, User, CreditCard, Grid2X2, MoreVertical, Pin, Bot, Send, X } from "lucide-react";
-import ProfileMenu from "@/components/ProfileMenu";
+import { useEffect, useRef, useState } from "react";
+import { Bell, BedDouble, IndianRupee, Wrench, Sparkles, Droplets, Wifi, Zap, Home, User, CreditCard, Grid2X2, MoreVertical, Bot, Send, X, Settings, Users } from "lucide-react";
+import LogoutButton from "@/components/LogoutButton";
 
 const services = [
   ["My Room","BedDouble","#room"], ["Pay Rent","IndianRupee","#payments"],
@@ -26,10 +26,18 @@ type JoiningApplication = {
   status: string;
 };
 
+type PaymentRecord = {
+  id: string;
+  amount: number;
+  status: string;
+  month: string;
+  recordedAt: string;
+};
+
 export default function Dashboard() {
   const [menuOpen,setMenuOpen]=useState(false);
-  const [selectedSection,setSelectedSection]=useState<"home"|"profile"|"room"|"payments"|"services">("home");
-  const [photoPinned,setPhotoPinned]=useState(true);
+  const [selectedSection,setSelectedSection]=useState<"home"|"room"|"payments"|"services">("home");
+  const optionsRef=useRef<HTMLDivElement>(null);
   const [aiOpen,setAiOpen]=useState(false);
   const [noticesOpen,setNoticesOpen]=useState(false);
   const [paymentInfoOpen,setPaymentInfoOpen]=useState(false);
@@ -40,6 +48,10 @@ export default function Dashboard() {
   const [profileError,setProfileError]=useState("");
   const [joiningApplication,setJoiningApplication]=useState<JoiningApplication|null|undefined>(undefined);
   const [applicationError,setApplicationError]=useState("");
+  const [paymentHistory,setPaymentHistory]=useState<PaymentRecord[]>([]);
+  const [paidMonths,setPaidMonths]=useState(0);
+  const [paymentLoading,setPaymentLoading]=useState(true);
+  const [paymentError,setPaymentError]=useState("");
   const [messages,setMessages]=useState<{from:"ai"|"user";text:string}[]>([
     {from:"ai",text:"Hello! Welcome to Oliva Mens & Colive. I'm your Oliva AI Assistant. How can I help you today?"}
   ]);
@@ -54,11 +66,46 @@ export default function Dashboard() {
       const result=await response.json();
       if(!response.ok)throw new Error(result.error||"Could not load your profile photo.");
       if(!cancelled&&typeof result.profilePhoto==="string")setProfilePhoto(result.profilePhoto);
-    }).catch(()=>{
-      if(!cancelled)setProfileError("Your profile photo could not be loaded.");
+    }).catch(reason=>{
+      if(!cancelled)setProfileError(reason instanceof Error?reason.message:"Your profile photo could not be loaded.");
     });
     return()=>{cancelled=true;};
   },[]);
+  useEffect(()=>{
+    let cancelled=false;
+    async function loadPayments(){
+      try{
+        const response=await fetch("/api/payments",{cache:"no-store"});
+        const result=await response.json();
+        if(!response.ok)throw new Error(result.error||"Could not load payment history.");
+        if(!cancelled){
+          setPaymentHistory(result.payments);
+          setPaidMonths(result.paidMonths);
+        }
+      }catch(reason){
+        if(!cancelled)setPaymentError(reason instanceof Error?reason.message:"Could not load payment history.");
+      }finally{
+        if(!cancelled)setPaymentLoading(false);
+      }
+    }
+    void loadPayments();
+    return()=>{cancelled=true;};
+  },[]);
+  useEffect(()=>{
+    if(!menuOpen)return;
+    function closeOnOutsideClick(event:PointerEvent){
+      if(event.target instanceof Node&&!optionsRef.current?.contains(event.target))setMenuOpen(false);
+    }
+    function closeOnEscape(event:KeyboardEvent){
+      if(event.key==="Escape")setMenuOpen(false);
+    }
+    document.addEventListener("pointerdown",closeOnOutsideClick);
+    document.addEventListener("keydown",closeOnEscape);
+    return()=>{
+      document.removeEventListener("pointerdown",closeOnOutsideClick);
+      document.removeEventListener("keydown",closeOnEscape);
+    };
+  },[menuOpen]);
   useEffect(()=>{
     let cancelled=false;
     async function loadApplication(){
@@ -71,15 +118,15 @@ export default function Dashboard() {
         const result=await response.json();
         if(!response.ok)throw new Error(result.error||"Could not load your joining application.");
         if(!cancelled)setJoiningApplication(result.application);
-      }catch{
-        if(!cancelled)setApplicationError("Could not load your joining details. Please refresh the dashboard.");
+      }catch(reason){
+        if(!cancelled)setApplicationError(reason instanceof Error?reason.message:"Could not load your joining details. Please refresh the dashboard.");
       }
     }
     void loadApplication();
     return()=>{cancelled=true;};
   },[]);
 
-  function selectSection(section:"home"|"profile"|"room"|"payments"|"services"){
+  function selectSection(section:"home"|"room"|"payments"|"services"){
     setSelectedSection(section);
     setAiOpen(false);
     setNoticesOpen(false);
@@ -114,17 +161,22 @@ export default function Dashboard() {
         <div className="mx-auto flex max-w-6xl items-center justify-between">
           <div className="rounded-xl bg-black px-2 py-1"><Image src="/oliva-logo-v3.png" alt="Oliva Mens and Colive" width={180} height={120} priority className="h-24 w-36 object-contain" /></div>
           <div className="relative flex items-center gap-3">
-            <ProfileMenu role={role} />
             <button onClick={()=>{setNoticesOpen(true);setAiOpen(false);setPaymentInfoOpen(false)}} className="grid h-11 w-11 place-items-center rounded-full bg-white/10" aria-label="Open notices"><Bell size={20}/></button>
             <button onClick={()=>{setAiOpen(true);setNoticesOpen(false);setPaymentInfoOpen(false)}} className="grid h-11 w-11 place-items-center rounded-full border-2 border-white/30 bg-black text-white" aria-label="Open Oliva AI Agent" title="Oliva AI Agent"><Bot size={20}/></button>
-            <button onClick={()=>setMenuOpen(value=>!value)} className="grid h-11 w-11 place-items-center rounded-full bg-white/10" aria-label="Open options"><MoreVertical size={20}/></button>
-            {menuOpen&&<div className="absolute right-0 top-14 z-50 w-56 rounded-2xl border border-[#dfe3dc] bg-white p-2 text-[#111827] shadow-2xl">
-              <button onClick={()=>setPhotoPinned(value=>!value)} className="flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left text-sm font-bold hover:bg-[#edf3e8]"><Pin size={17}/>{photoPinned?"Keep profile icon shown":"Show profile icon"}</button>
-              <button onClick={()=>{setNoticesOpen(true);setAiOpen(false);setPaymentInfoOpen(false);setMenuOpen(false)}} className="flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left text-sm font-bold hover:bg-[#edf3e8]"><span className="grid h-7 w-7 place-items-center rounded-full bg-[#173d31] text-xs text-white">N</span>Notices</button>
-            </div>}
+            <div className="relative" ref={optionsRef}>
+              <button type="button" onClick={()=>setMenuOpen(value=>!value)} aria-expanded={menuOpen} className="grid h-11 w-11 place-items-center rounded-full bg-white/10" aria-label="Open options"><MoreVertical size={20}/></button>
+              {menuOpen&&<div className="absolute right-0 top-14 z-50 w-60 rounded-2xl border border-[#dfe3dc] bg-white p-2 text-[#111827] shadow-2xl">
+                <Link href="/account" onClick={()=>setMenuOpen(false)} className="flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left text-sm font-bold hover:bg-[#edf3e8]"><Settings size={17}/>My account</Link>
+                {["owner","supervisor"].includes(role)&&<Link href="/owner/users" onClick={()=>setMenuOpen(false)} className="flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left text-sm font-bold hover:bg-[#edf3e8]"><Users size={17}/>Account directory</Link>}
+                {role==="owner"&&<Link href="/manage-users" onClick={()=>setMenuOpen(false)} className="flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left text-sm font-bold hover:bg-[#edf3e8]"><User size={17}/>Create account</Link>}
+                <button onClick={()=>{setNoticesOpen(true);setAiOpen(false);setPaymentInfoOpen(false);setMenuOpen(false)}} className="flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left text-sm font-bold hover:bg-[#edf3e8]"><Bell size={17}/>Notices</button>
+                <div className="my-1 border-t border-[#e5e7eb]"/>
+                <div onClick={()=>setMenuOpen(false)}><LogoutButton className="flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left text-sm font-bold text-red-700 hover:bg-red-50 disabled:opacity-60"/></div>
+              </div>}
+            </div>
           </div>
         </div>
-        {(selectedSection==="home"||selectedSection==="profile")&&<div id="profile" className="mx-auto mt-10 flex max-w-6xl items-center gap-4 scroll-mt-6">
+        {selectedSection==="home"&&<div id="profile" className="mx-auto mt-10 flex max-w-6xl items-center gap-4 scroll-mt-6">
           {profilePhoto?<Image src={profilePhoto} alt="Your profile photo" width={64} height={64} unoptimized className="h-16 w-16 rounded-full border-2 border-white/40 object-cover"/>:<div aria-hidden="true" className="grid h-16 w-16 shrink-0 place-items-center rounded-full border-2 border-white/40 bg-white/10 text-xl font-bold">{username.slice(0,1).toUpperCase()}</div>}
           <div><p className="text-[#d9bd75]">Good morning</p><h1 className="mt-1 text-3xl font-bold">{username}</h1><p className="mt-1 text-sm capitalize text-white/70">{role||"resident"} profile</p>{profileError&&<p role="status" className="mt-1 text-xs text-white/75">{profileError}</p>}</div>
         </div>}
@@ -148,9 +200,25 @@ export default function Dashboard() {
               <div><p className="text-xs text-[#8a918b]">Application ID</p><p className="mt-1 font-bold">{joiningApplication.applicationId}</p></div>
             </div><p className="mt-4 text-xs leading-5 text-[#667168]">Your room number is a request until management confirms the assignment. Status: <strong>{joiningApplication.status}</strong>.</p></>:<p className="mt-4 border-t border-[#edf0ea] pt-5 text-sm leading-6 text-[#667168]">{joiningApplication===undefined?"Loading your application details...":"No joining application is linked to this account yet."}</p>}
           </div>}
-          {(selectedSection==="home"||selectedSection==="payments")&&<div id="payments" className="scroll-mt-6 rounded-3xl bg-[#d9bd75] p-6 text-[#173d31]"><p className="text-sm font-bold">Payment information</p>{joiningApplication?<><p className="mt-3 text-sm">{joiningApplication.fullName} · {joiningApplication.applicationId}</p><p className="mt-3 text-2xl font-bold">₹{joiningApplication.monthlyRent.toLocaleString("en-IN")}</p><p className="text-sm">Monthly rent per person</p><div className="mt-4 space-y-2 border-t border-[#173d31]/15 pt-4 text-sm"><p>Booking advance: ₹3,000–₹5,000</p><p>Security deposit: ₹3,000–₹5,000</p><p className="font-bold">Payment status: not recorded</p></div><p className="mt-3 text-xs leading-5">Amounts and payment verification must be confirmed by management.</p></>:<p className="mt-3 text-sm">{joiningApplication===undefined?"Loading payment details...":"Submit a joining application to see the rent details here."}</p>}<button onClick={()=>{setPaymentInfoOpen(true);setAiOpen(false);setNoticesOpen(false)}} className="mt-5 w-full rounded-xl bg-[#173d31] py-3 text-sm font-bold text-white">Contact management</button></div>}
+          {(selectedSection==="home"||selectedSection==="payments")&&<div id="payments" className="scroll-mt-6 rounded-3xl bg-[#d9bd75] p-6 text-[#173d31]">
+            <p className="text-sm font-bold">Payment information</p>
+            {joiningApplication?<><p className="mt-3 text-sm">{joiningApplication.fullName} · {joiningApplication.applicationId}</p><p className="mt-3 text-2xl font-bold">₹{joiningApplication.monthlyRent.toLocaleString("en-IN")}</p><p className="text-sm">Monthly rent per person</p><div className="mt-4 space-y-2 border-t border-[#173d31]/15 pt-4 text-sm"><p>Booking advance: ₹3,000–₹5,000</p><p>Security deposit: ₹3,000–₹5,000</p></div><p className="mt-3 text-xs leading-5">Amounts and payment verification must be confirmed by management.</p></>:<p className="mt-3 text-sm">{joiningApplication===undefined?"Loading payment details...":"Submit a joining application to see the rent details here."}</p>}
+            <div className="mt-4 rounded-xl bg-white/70 p-4">
+              <p className="text-sm font-bold">Months paid: {paymentError?"—":paymentLoading?"…":paidMonths}</p>
+              {paymentError&&<p role="alert" className="mt-2 text-xs leading-5 text-red-800">{paymentError}</p>}
+              {paymentLoading&&<p className="mt-2 text-xs">Loading payment history...</p>}
+              {!paymentLoading&&!paymentError&&paymentHistory.length===0&&<p className="mt-2 text-xs leading-5">No payment history has been recorded yet.</p>}
+              {!paymentLoading&&!paymentError&&paymentHistory.length>0&&<ul className="mt-3 max-h-52 space-y-2 overflow-y-auto">
+                {paymentHistory.map(payment=><li key={payment.id} className="flex items-start justify-between gap-3 border-t border-[#173d31]/10 pt-2 text-sm">
+                  <span><strong className="block">{payment.month?new Intl.DateTimeFormat("en-IN",{month:"long",year:"numeric"}).format(new Date(`${payment.month}-01T00:00:00`)):"Billing month not set"}</strong><span className="text-xs">₹{payment.amount.toLocaleString("en-IN")}{payment.recordedAt&&` · ${new Date(payment.recordedAt).toLocaleDateString("en-IN")}`}</span></span>
+                  <span className="shrink-0 rounded-full bg-[#edf3e8] px-2.5 py-1 text-xs font-bold">{payment.status}</span>
+                </li>)}
+              </ul>}
+            </div>
+            <button onClick={()=>{setPaymentInfoOpen(true);setAiOpen(false);setNoticesOpen(false)}} className="mt-5 w-full rounded-xl bg-[#173d31] py-3 text-sm font-bold text-white">Contact management</button>
+          </div>}
         </div>
-        {(selectedSection==="home"||selectedSection==="services")&&<><div id="services" className="mt-8 scroll-mt-6 flex items-center justify-between"><h2 className="text-xl font-bold">Services</h2><Link href="/complaint" className="text-sm font-bold text-[#52705d]">Raise other complaint</Link></div>
+        {selectedSection==="services"&&<><div id="services" className="mt-8 scroll-mt-6 flex items-center justify-between"><h2 className="text-xl font-bold">Services and complaints</h2><Link href="/complaint" className="text-sm font-bold text-[#52705d]">Raise other complaint</Link></div>
         <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
           {services.map(([title,icon,href])=>{
             const icons: Record<string, typeof BedDouble>={BedDouble,IndianRupee,Wrench,Sparkles,Droplets,Wifi,Zap,Grid2X2,UserPlus:User};
@@ -175,8 +243,7 @@ export default function Dashboard() {
         <div className="p-5 text-sm leading-6 text-[#4b5563]"><p>Contact management to confirm the amount and payment method. No verified UPI ID or QR code is configured here.</p><p className="mt-3">A payment screenshot must be verified by management; it does not confirm payment automatically.</p><a className="mt-4 inline-block font-bold text-[#173d31] underline" href="tel:+917799478510">Call 7799478510</a></div>
       </aside>}
       <nav className="fixed inset-x-0 bottom-0 z-40 border-t border-[#173d31]/10 bg-white/95 px-4 py-3 backdrop-blur lg:hidden">
-        <div className={`grid ${photoPinned?"grid-cols-5":"grid-cols-4"} text-center text-[10px] font-bold text-[#748076]`}>
-          {photoPinned&&<button type="button" onClick={()=>selectSection("profile")} className={selectedSection==="profile"?"text-[#173d31]":"text-[#748076]"} aria-label="Open profile"><span className="mx-auto mb-1 grid h-6 w-6 place-items-center rounded-full bg-black text-xs font-bold text-white">N</span>Profile</button>}
+        <div className="grid grid-cols-4 text-center text-[10px] font-bold text-[#748076]">
           <button type="button" onClick={()=>selectSection("home")} className={selectedSection==="home"?"text-[#173d31]":"text-[#748076]"}><Home className="mx-auto mb-1" size={20}/>Home</button>
           <button type="button" onClick={()=>selectSection("room")} className={selectedSection==="room"?"text-[#173d31]":"text-[#748076]"}><BedDouble className="mx-auto mb-1" size={20}/>My Room</button>
           <button type="button" onClick={()=>selectSection("payments")} className={selectedSection==="payments"?"text-[#173d31]":"text-[#748076]"}><CreditCard className="mx-auto mb-1" size={20}/>Payments</button>
