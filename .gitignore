@@ -1,0 +1,17 @@
+# Node.js and Next.js build output
+frontend/node_modules/
+frontend/.next/
+frontend/out/
+frontend/build/
+frontend/tsconfig.tsbuildinfo
+frontend/next-env.d.ts
+
+# Local environment and runtime data
+frontend/.env*
+!frontend/.env.example
+frontend/data/oliva-pgms.xlsx
+
+# Logs and editor/OS files
+*.log
+.DS_Store
+Thumbs.db
