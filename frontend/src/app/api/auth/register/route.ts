@@ -2,7 +2,7 @@ import bcrypt from "bcryptjs";
 import crypto from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
 import type { PoolClient } from "pg";
-import { getPool, isUniqueViolation } from "@/lib/database";
+import { getDatabaseErrorMessage, getPool, isUniqueViolation } from "@/lib/database";
 import { appendExcel } from "@/lib/excel";
 
 const sharingOptions = ["1 Sharing", "2 Sharing", "3 Sharing"] as const;
@@ -88,7 +88,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "That user ID, email address, or phone number is already in use." }, { status: 409 });
     }
     console.error("Resident registration failed:", error);
-    return NextResponse.json({ error: "Could not create account. Check database setup." }, { status: 503 });
+    return NextResponse.json({ error: getDatabaseErrorMessage(error) }, { status: 503 });
   } finally {
     client?.release();
   }
