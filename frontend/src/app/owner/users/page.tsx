@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
-import { ArrowLeft, Download, UserX } from "lucide-react";
+import { ArrowLeft, Download, Search, UserX } from "lucide-react";
 
 type UserRow = {
   userId: string;
@@ -22,7 +22,7 @@ type UserRow = {
 };
 
 type ReportRecord = Record<string, string>;
-type ViewTab = "residents" | "supervisors" | "payments" | "complaints" | "requests";
+type ViewTab = "residents" | "removed" | "supervisors" | "payments" | "complaints" | "requests";
 
 export default function OwnerUsersPage() {
   const [users, setUsers] = useState<UserRow[]>([]);
@@ -30,6 +30,8 @@ export default function OwnerUsersPage() {
   const [payments, setPayments] = useState<ReportRecord[]>([]);
   const [requests, setRequests] = useState<ReportRecord[]>([]);
   const [tab, setTab] = useState<ViewTab>("residents");
+  const [role, setRole] = useState<"owner" | "supervisor">("owner");
+  const [search, setSearch] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState("");
 
@@ -41,22 +43,30 @@ export default function OwnerUsersPage() {
     setComplaints(result.complaints);
     setPayments(result.payments);
     setRequests(result.requests);
+    setRole(result.role);
   }, []);
 
   useEffect(() => {
+    let cancelled = false;
     fetch("/api/owner/users", { cache: "no-store" })
       .then(async response => {
         const result = await response.json();
         if (!response.ok) throw new Error(result.error || "Could not load management records.");
+        if (cancelled) return;
         setUsers(result.users);
         setComplaints(result.complaints);
         setPayments(result.payments);
         setRequests(result.requests);
+        setRole(result.role);
       })
-      .catch(reason => setError(reason instanceof Error ? reason.message : "Could not load management records."));
+      .catch(reason => {
+        if (!cancelled) setError(reason instanceof Error ? reason.message : "Could not load management records.");
+      });
+    return () => { cancelled = true; };
   }, []);
 
   async function updateStatus(type: string, id: string, status: string) {
+    if (!window.confirm(`Confirm changing this ${type} status to "${status}"?`)) return;
     setError("");
     setBusy(id);
     try {
@@ -75,34 +85,70 @@ export default function OwnerUsersPage() {
     }
   }
 
+  async function assignComplaint(id: string, supervisorId: string) {
+    const supervisorName = users.find(user => user.userId === supervisorId)?.fullName || "unassigned";
+    if (!window.confirm(`Confirm assigning this complaint to ${supervisorName}?`)) return;
+    setError("");
+    setBusy(id);
+    try {
+      const response = await fetch("/api/owner/users", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ type: "assignment", id, supervisorId }),
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || "Could not assign complaint.");
+      await load();
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "Could not assign complaint.");
+    } finally {
+      setBusy("");
+    }
+  }
+
+  const normalizedSearch = search.trim().toLowerCase();
+  const matches = (...values: unknown[]) => values.some(value => String(value ?? "").toLowerCase().includes(normalizedSearch));
+  const activeResidents = users.filter(user => user.role === "resident" && user.status === "active" && matches(user.fullName, user.username, user.phone, user.email, user.roomNumber));
+  const removedResidents = users.filter(user => user.role === "resident" && user.status !== "active" && matches(user.fullName, user.username, user.phone, user.email, user.roomNumber));
+  const supervisors = users.filter(user => user.role === "supervisor" && matches(user.fullName, user.username, user.phone, user.email));
+  const visibleComplaints = complaints.filter(row => matches(row.Resident, row.Category, row.Description, row.Supervisor, row.Status));
   const tabs: { id: ViewTab; label: string }[] = [
-    { id: "residents", label: `Residents (${users.filter(user => user.role === "resident").length})` },
+    { id: "residents", label: `Residents (${users.filter(user => user.role === "resident" && user.status === "active").length})` },
+    { id: "removed", label: `Removed residents (${users.filter(user => user.role === "resident" && user.status !== "active").length})` },
     { id: "supervisors", label: `Supervisors (${users.filter(user => user.role === "supervisor").length})` },
-    { id: "payments", label: `Payments (${payments.length})` },
-    { id: "complaints", label: `Complaints (${complaints.length})` },
-    { id: "requests", label: `Supervisor requests (${requests.length})` },
+    ...(role === "owner" ? [
+      { id: "payments" as const, label: `Payments (${payments.length})` },
+      { id: "requests" as const, label: `Supervisor requests (${requests.length})` },
+    ] : []),
+    { id: "complaints", label: `Assigned work (${complaints.length})` },
   ];
+  const filteredPayments = payments.filter(row => matches(row.Resident, row["Login ID"], row.Amount, row.Status));
+  const filteredRequests = requests.filter(row => matches(row.Supervisor, row.Item, row.Details, row.Status));
 
   return (
     <main className="min-h-screen bg-[#f4f6f1] px-5 py-9 text-[#111827]">
       <div className="mx-auto max-w-6xl">
-        <Link href="/dashboard" className="flex items-center gap-2 text-sm font-bold text-[#173d31]"><ArrowLeft size={17}/>Back to dashboard</Link>
+        <Link href={role === "supervisor" ? "/supervisor" : "/owner"} className="flex items-center gap-2 text-sm font-bold text-[#173d31]"><ArrowLeft size={17}/>Back to dashboard</Link>
         <section className="mt-7 rounded-3xl bg-white p-6 shadow-xl md:p-8">
           <div className="flex flex-wrap items-start justify-between gap-4">
-            <div><h1 className="text-3xl font-bold">Owner management</h1><p className="mt-2 text-[#4b5563]">Resident and supervisor details, payment, complaint, and request status.</p></div>
-            <a href="/api/owner/users?format=xlsx" className="inline-flex items-center gap-2 rounded-xl bg-[#173d31] px-4 py-3 font-bold text-white"><Download size={18}/>Export Excel report</a>
+            <div><h1 className="text-3xl font-bold">{role === "supervisor" ? "Supervisor account directory" : "Owner management"}</h1><p className="mt-2 text-[#4b5563]">Resident and supervisor details, account status, and work updates.</p></div>
+            {role === "owner" && <a href="/api/owner/users?format=xlsx" className="inline-flex items-center gap-2 rounded-xl bg-[#173d31] px-4 py-3 font-bold text-white"><Download size={18}/>Export Excel report</a>}
           </div>
           {error&&<p className="mt-6 rounded-xl bg-red-50 p-4 font-bold text-red-800">{error}</p>}
+          <label className="mt-6 flex items-center gap-3 rounded-xl border border-[#b9c1b7] px-4">
+            <Search size={18} className="shrink-0 text-[#667168]" />
+            <input value={search} onChange={event => setSearch(event.target.value)} className="w-full py-3 outline-none" placeholder="Search accounts, residents, or work" aria-label="Search account directory" />
+          </label>
           <nav aria-label="Owner status views" className="mt-6 flex flex-wrap gap-2">
             {tabs.map(item => <button key={item.id} type="button" onClick={() => setTab(item.id)} className={`rounded-full px-4 py-2 text-sm font-bold ${tab === item.id ? "bg-[#173d31] text-white" : "bg-[#edf3e8] text-[#173d31]"}`}>{item.label}</button>)}
           </nav>
           <div className="mt-5 overflow-x-auto">
-            {tab === "residents" && <table className="w-full min-w-[1050px] text-left text-sm"><thead className="border-b text-[#4b5563]"><tr>            {["Login ID","Resident","Room","Joining","Payment","Complaints","Account","Action"].map(value=><th key={value} className="px-3 py-3 font-bold">{value}</th>)}</tr></thead><tbody>{users.filter(user => user.role === "resident").map(user=><tr key={user.userId} className="border-b border-[#edf0ea]"><td className="px-3 py-3 font-bold">{user.username}</td><td className="px-3 py-3">{user.fullName}<span className="block text-xs text-[#667168]">{user.phone || user.email || "No contact details"}</span></td>            <td className="px-3 py-3">{user.roomNumber || "Not assigned"}</td><td className="px-3 py-3">{user.joiningStatus}</td><td className="px-3 py-3">{user.paymentStatus}</td><td className="px-3 py-3">{user.complaintStatus} ({user.complaintCount})</td><td className="px-3 py-3 capitalize">{user.status}</td><td className="px-3 py-3">{user.status === "active" && <button type="button" disabled={busy === user.userId} onClick={() => updateStatus("user", user.userId, "inactive")} className="inline-flex items-center gap-1 rounded-lg border border-red-200 px-3 py-2 font-bold text-red-700 disabled:opacity-50"><UserX size={15}/>{busy === user.userId ? "Removing..." : "Remove"}</button>}</td></tr>)}</tbody></table>}
-            {tab === "supervisors" && <table className="w-full min-w-[800px] text-left text-sm"><thead className="border-b text-[#4b5563]"><tr>{["Supervisor","Login ID","Email","Phone","Account status","Requests"].map(value=><th key={value} className="px-3 py-3 font-bold">{value}</th>)}</tr></thead><tbody>{users.filter(user => user.role === "supervisor").map(user=><tr key={user.userId} className="border-b border-[#edf0ea]"><td className="px-3 py-3 font-bold">{user.fullName}</td><td className="px-3 py-3">{user.username}</td><td className="px-3 py-3">{user.email || "—"}</td><td className="px-3 py-3">{user.phone || "—"}</td><td className="px-3 py-3 capitalize">{user.status}</td><td className="px-3 py-3">{requests.filter(request => request["Supervisor ID"] === user.userId).length}</td></tr>)}</tbody></table>}
-            {tab === "payments" && <table className="w-full min-w-[750px] text-left text-sm"><thead className="border-b text-[#4b5563]"><tr>{["Resident","Login ID","Amount","Status","Update status"].map(value=><th key={value} className="px-3 py-3 font-bold">{value}</th>)}</tr></thead><tbody>{payments.map(row=><tr key={row["Payment ID"] || `${row["Resident ID"]}-${row.Timestamp}`} className="border-b border-[#edf0ea]"><td className="px-3 py-3 font-bold">{row.Resident || row["Resident ID"]}</td><td className="px-3 py-3">{row["Login ID"] || "—"}</td><td className="px-3 py-3">{row.Amount || "—"}</td><td className="px-3 py-3">{row.Status}</td><td className="px-3 py-3">{row["Payment ID"] ? <select aria-label={`Update payment ${row["Payment ID"]}`} disabled={busy === row["Payment ID"]} value={row.Status || "Unpaid"} onChange={event => updateStatus("payment", row["Payment ID"], event.target.value)} className="rounded-lg border border-[#b9c1b7] p-2"><option>Unpaid</option><option>Paid</option></select> : <span className="text-[#667168]">No payment ID</span>}</td></tr>)}</tbody></table>}
-            {tab === "complaints" && <table className="w-full min-w-[900px] text-left text-sm"><thead className="border-b text-[#4b5563]"><tr>{["Resident","Category","Details","Assigned supervisor","Status","Update status"].map(value=><th key={value} className="px-3 py-3 font-bold">{value}</th>)}</tr></thead><tbody>{complaints.map(row=><tr key={row["Complaint ID"]} className="border-b border-[#edf0ea]"><td className="px-3 py-3">{row.Resident || row["Resident ID"]}</td><td className="px-3 py-3">{row.Category}</td><td className="max-w-xs px-3 py-3">{row.Description}</td><td className="px-3 py-3">{row.Supervisor || "Unassigned"}</td><td className="px-3 py-3">{row.Status}</td><td className="px-3 py-3"><select aria-label={`Update complaint ${row["Complaint ID"]}`} disabled={busy === row["Complaint ID"]} value={row.Status || "Open"} onChange={event => updateStatus("complaint", row["Complaint ID"], event.target.value)} className="rounded-lg border border-[#b9c1b7] p-2"><option>Open</option><option>In Progress</option><option>Resolved</option></select></td></tr>)}</tbody></table>}
-            {tab === "requests" && <table className="w-full min-w-[850px] text-left text-sm"><thead className="border-b text-[#4b5563]"><tr>{["Supervisor","Item","Details","Status","Update status"].map(value=><th key={value} className="px-3 py-3 font-bold">{value}</th>)}</tr></thead><tbody>{requests.map(row=><tr key={row["Request ID"]} className="border-b border-[#edf0ea]"><td className="px-3 py-3">{row.Supervisor || row["Supervisor ID"]}</td><td className="px-3 py-3 font-bold">{row.Item}</td><td className="px-3 py-3">{row.Details}</td><td className="px-3 py-3">{row.Status}</td><td className="px-3 py-3"><select aria-label={`Update request ${row["Request ID"]}`} disabled={busy === row["Request ID"]} value={row.Status || "Pending"} onChange={event => updateStatus("request", row["Request ID"], event.target.value)} className="rounded-lg border border-[#b9c1b7] p-2"><option>Pending</option><option>Approved</option><option>Completed</option><option>Rejected</option></select></td></tr>)}</tbody></table>}
-            {(tab === "payments" && !payments.length || tab === "complaints" && !complaints.length || tab === "requests" && !requests.length || tab === "residents" && !users.some(user => user.role === "resident") || tab === "supervisors" && !users.some(user => user.role === "supervisor")) && <p className="py-8 text-center text-[#4b5563]">No records are available in this section yet.</p>}
+            {(tab === "residents" || tab === "removed") && <table className="w-full min-w-[1050px] text-left text-sm"><thead className="border-b text-[#4b5563]"><tr>{["Login ID","Resident","Room","Joining","Payment","Complaints","Account","Action"].map(value=><th key={value} className="px-3 py-3 font-bold">{value}</th>)}</tr></thead><tbody>{(tab === "residents" ? activeResidents : removedResidents).map(user=><tr key={user.userId} className="border-b border-[#edf0ea]"><td className="px-3 py-3 font-bold">{user.username}</td><td className="px-3 py-3">{user.fullName}<span className="block text-xs text-[#667168]">{user.phone || user.email || "No contact details"}</span></td><td className="px-3 py-3">{user.roomNumber || "Not assigned"}</td><td className="px-3 py-3">{user.joiningStatus}</td><td className="px-3 py-3">{user.paymentStatus}</td><td className="px-3 py-3">{user.complaintStatus} ({user.complaintCount})</td><td className="px-3 py-3 capitalize">{user.status}</td><td className="px-3 py-3">{role === "owner" && user.status === "active" && <button type="button" disabled={busy === user.userId} onClick={() => updateStatus("user", user.userId, "inactive")} className="inline-flex items-center gap-1 rounded-lg border border-red-200 px-3 py-2 font-bold text-red-700 disabled:opacity-50"><UserX size={15}/>{busy === user.userId ? "Removing..." : "Remove"}</button>}</td></tr>)}</tbody></table>}
+            {tab === "supervisors" && <table className="w-full min-w-[800px] text-left text-sm"><thead className="border-b text-[#4b5563]"><tr>{["Supervisor","Login ID","Email","Phone","Account status","Requests"].map(value=><th key={value} className="px-3 py-3 font-bold">{value}</th>)}</tr></thead><tbody>{supervisors.map(user=><tr key={user.userId} className="border-b border-[#edf0ea]"><td className="px-3 py-3 font-bold">{user.fullName}</td><td className="px-3 py-3">{user.username}</td><td className="px-3 py-3">{user.email || "—"}</td><td className="px-3 py-3">{user.phone || "—"}</td><td className="px-3 py-3 capitalize">{user.status}</td><td className="px-3 py-3">{requests.filter(request => request["Supervisor ID"] === user.userId).length}</td></tr>)}</tbody></table>}
+            {tab === "payments" && <table className="w-full min-w-[750px] text-left text-sm"><thead className="border-b text-[#4b5563]"><tr>{["Resident","Login ID","Amount","Status","Update status"].map(value=><th key={value} className="px-3 py-3 font-bold">{value}</th>)}</tr></thead><tbody>{filteredPayments.map(row=><tr key={row["Payment ID"] || `${row["Resident ID"]}-${row.Timestamp}`} className="border-b border-[#edf0ea]"><td className="px-3 py-3 font-bold">{row.Resident || row["Resident ID"]}</td><td className="px-3 py-3">{row["Login ID"] || "—"}</td><td className="px-3 py-3">{row.Amount || "—"}</td><td className="px-3 py-3">{row.Status}</td><td className="px-3 py-3">{row["Payment ID"] ? <select aria-label={`Update payment ${row["Payment ID"]}`} disabled={busy === row["Payment ID"]} value={row.Status || "Unpaid"} onChange={event => updateStatus("payment", row["Payment ID"], event.target.value)} className="rounded-lg border border-[#b9c1b7] p-2"><option>Unpaid</option><option>Paid</option></select> : <span className="text-[#667168]">No payment ID</span>}</td></tr>)}</tbody></table>}
+            {tab === "complaints" && <table className="w-full min-w-[1000px] text-left text-sm"><thead className="border-b text-[#4b5563]"><tr>{["Resident","Category","Details",role === "owner" ? "Assign supervisor" : "Supervisor","Status","Update status"].map(value=><th key={value} className="px-3 py-3 font-bold">{value}</th>)}</tr></thead><tbody>{visibleComplaints.map(row=><tr key={row["Complaint ID"]} className="border-b border-[#edf0ea]"><td className="px-3 py-3">{row.Resident || row["Resident ID"]}</td><td className="px-3 py-3">{row.Category}</td><td className="max-w-xs px-3 py-3">{row.Description}</td><td className="px-3 py-3">{role === "owner" ? <select aria-label={`Assign complaint ${row["Complaint ID"]}`} disabled={busy === row["Complaint ID"]} value={row["Supervisor ID"] || ""} onChange={event => assignComplaint(row["Complaint ID"], event.target.value)} className="max-w-48 rounded-lg border border-[#b9c1b7] p-2"><option value="">Unassigned</option>{users.filter(user => user.role === "supervisor" && (user.status === "active" || user.userId === row["Supervisor ID"])).map(user => <option key={user.userId} value={user.userId}>{user.fullName}{user.status === "active" ? "" : " (inactive)"}</option>)}</select> : row.Supervisor || "Unassigned"}</td><td className="px-3 py-3">{row.Status}</td><td className="px-3 py-3">{role === "owner" ? <select aria-label={`Update complaint ${row["Complaint ID"]}`} disabled={busy === row["Complaint ID"]} value={row.Status || "Open"} onChange={event => updateStatus("complaint", row["Complaint ID"], event.target.value)} className="rounded-lg border border-[#b9c1b7] p-2"><option value={row.Status}>{row.Status}</option>{row.Status === "Completed - Pending Owner" ? <option>Closed</option> : <><option>Open</option><option>In Progress</option><option>Resolved</option></>}</select> : <select aria-label={`Update assigned work ${row["Complaint ID"]}`} disabled={busy === row["Complaint ID"] || ["Completed - Pending Owner", "Closed"].includes(row.Status)} value={row.Status || "Open"} onChange={event => updateStatus("complaint", row["Complaint ID"], event.target.value)} className="rounded-lg border border-[#b9c1b7] p-2"><option value={row.Status}>{row.Status}</option><option>Completed - Pending Owner</option><option>Incomplete</option></select>}</td></tr>)}</tbody></table>}
+            {tab === "requests" && <table className="w-full min-w-[850px] text-left text-sm"><thead className="border-b text-[#4b5563]"><tr>{["Supervisor","Item","Details","Status","Update status"].map(value=><th key={value} className="px-3 py-3 font-bold">{value}</th>)}</tr></thead><tbody>{filteredRequests.map(row=><tr key={row["Request ID"]} className="border-b border-[#edf0ea]"><td className="px-3 py-3">{row.Supervisor || row["Supervisor ID"]}</td><td className="px-3 py-3 font-bold">{row.Item}</td><td className="px-3 py-3">{row.Details}</td><td className="px-3 py-3">{row.Status}</td><td className="px-3 py-3"><select aria-label={`Update request ${row["Request ID"]}`} disabled={busy === row["Request ID"]} value={row.Status || "Pending"} onChange={event => updateStatus("request", row["Request ID"], event.target.value)} className="rounded-lg border border-[#b9c1b7] p-2"><option>Pending</option><option>Approved</option><option>Completed</option><option>Rejected</option></select></td></tr>)}</tbody></table>}
+            {((tab === "residents" && !activeResidents.length) || (tab === "removed" && !removedResidents.length) || (tab === "supervisors" && !supervisors.length) || (tab === "payments" && !filteredPayments.length) || (tab === "complaints" && !visibleComplaints.length) || (tab === "requests" && !filteredRequests.length)) && <p className="py-8 text-center text-[#4b5563]">No matching records are available in this section.</p>}
           </div>
         </section>
       </div>

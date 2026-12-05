@@ -2,13 +2,14 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, Eye, EyeOff } from "lucide-react";
 
 export default function ForgotPasswordPage() {
   const [username, setUsername] = useState("");
   const [newUsername, setNewUsername] = useState("");
   const [recoveryCode, setRecoveryCode] = useState("");
   const [newPassword, setNewPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
@@ -53,7 +54,7 @@ export default function ForgotPasswordPage() {
             <input value={recoveryCode} onChange={event => setRecoveryCode(event.target.value)} autoComplete="off" required className="mt-2 w-full rounded-xl border border-[#b9c1b7] px-4 py-3 font-mono font-normal" />
           </label>
           <label className="block text-sm font-bold">New password
-            <input value={newPassword} onChange={event => setNewPassword(event.target.value)} type="password" autoComplete="new-password" required minLength={10} maxLength={128} className="mt-2 w-full rounded-xl border border-[#b9c1b7] px-4 py-3 font-normal" />
+            <span className="mt-2 flex items-center rounded-xl border border-[#b9c1b7] px-4"><input value={newPassword} onChange={event => setNewPassword(event.target.value)} type={showPassword ? "text" : "password"} autoComplete="new-password" required minLength={10} maxLength={128} className="w-full py-3 font-normal outline-none" /><button type="button" onClick={() => setShowPassword(value => !value)} aria-label={showPassword ? "Hide password" : "Show password"} className="text-[#526158]">{showPassword ? <EyeOff size={19} /> : <Eye size={19} />}</button></span>
           </label>
           <button type="submit" disabled={saving} className="w-full rounded-xl bg-[#173d31] py-4 font-bold text-white disabled:opacity-60">{saving ? "Updating account..." : "Reset password"}</button>
         </form>

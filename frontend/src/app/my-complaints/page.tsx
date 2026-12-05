@@ -50,7 +50,7 @@ export default function MyComplaintsPage() {
               <h1 className="mt-2 text-3xl font-bold">My complaints</h1>
             </div>
             <Link href="/complaint" className="rounded-xl bg-[#173d31] px-5 py-3 text-sm font-bold text-white">
-              Raise a complaint
+              Raise other complaint
             </Link>
           </div>
           {loading && <p className="mt-8 text-sm text-[#667168]">Loading your complaints...</p>}

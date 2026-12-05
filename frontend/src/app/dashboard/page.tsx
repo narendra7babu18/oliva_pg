@@ -7,8 +7,8 @@ import ProfileMenu from "@/components/ProfileMenu";
 
 const services = [
   ["My Room","BedDouble","#room"], ["Pay Rent","IndianRupee","#payments"],
-  ["Raise Complaint","Wrench","/complaint"], ["Room Cleaning","Sparkles","/complaint?category=Room%20Cleaning"], ["Water Problem","Droplets","/complaint?category=Water%20Problem"],
-  ["Wi-Fi Problem","Wifi","/complaint?category=Wi-Fi%20Problem"], ["Electricity","Zap","/complaint?category=Electricity%20Problem"], ["My Complaints","Grid2X2","/my-complaints"],
+  ["Raise Other Complaint","Wrench","/complaint"], ["Room Cleaning","Sparkles","/complaint?category=Room%20Cleaning"], ["Water Problem","Droplets","/complaint?category=Water%20Problem"],
+  ["Wi-Fi Problem","Wifi","/complaint?category=Wi-Fi%20Problem"], ["Electricity","Zap","https://bijleebuddy.com/login.html"], ["My Complaints","Grid2X2","/my-complaints"],
 ];
 
 type JoiningApplication = {
@@ -28,6 +28,7 @@ type JoiningApplication = {
 
 export default function Dashboard() {
   const [menuOpen,setMenuOpen]=useState(false);
+  const [selectedSection,setSelectedSection]=useState<"home"|"profile"|"room"|"payments"|"services">("home");
   const [photoPinned,setPhotoPinned]=useState(true);
   const [aiOpen,setAiOpen]=useState(false);
   const [noticesOpen,setNoticesOpen]=useState(false);
@@ -78,15 +79,22 @@ export default function Dashboard() {
     return()=>{cancelled=true;};
   },[]);
 
+  function selectSection(section:"home"|"profile"|"room"|"payments"|"services"){
+    setSelectedSection(section);
+    setAiOpen(false);
+    setNoticesOpen(false);
+    setPaymentInfoOpen(false);
+  }
+
   function askOliva(){
     const value=question.trim();
     if(!value)return;
     const lower=value.toLowerCase();
     let answer="I can help with confirmed Oliva Mens & Colive details. Please contact management for anything not listed.";
     if(lower.includes("address")||lower.includes("location")) answer="Oliva Mens & Colive is at Plot No. 1232, 100 Feet Road, Opposite Habeeb Mansion, Ayyappa Society, Chanda Naik Nagar, Madhapur, Hyderabad, Telangana 500081.";
-    else if(lower.includes("rent")||lower.includes("price")||lower.includes("daily")) answer="Monthly rent per person: 1 sharing ₹24,000 Non-AC / ₹25,000 AC; 2 sharing ₹15,000 Non-AC / ₹16,000 AC; 3 sharing ₹11,500 Non-AC / ₹12,500 AC. Daily stay is ₹500 per person: 1 day ₹500, 2 days ₹1,000, 3 days ₹1,500, 7 days ₹3,500. Daily-stay AC/Non-AC pricing and meal inclusion are unconfirmed.";
-    else if(lower.includes("food")||lower.includes("meal")) answer="Monthly residents receive breakfast, lunch and dinner, with vegetarian and non-vegetarian food, included in monthly rent. Meal timings and daily-stay food inclusion are unconfirmed.";
-    else if(lower.includes("laundry")||lower.includes("washing")) answer="A washing machine and self-service laundry are available with no additional laundry charge. Housekeeping is available; its schedule is unconfirmed.";
+    else if(lower.includes("rent")||lower.includes("price")||lower.includes("daily")) answer="Monthly rent per person: 1 sharing ₹24,000 Non-AC / ₹25,000 AC; 2 sharing ₹15,000 Non-AC / ₹16,000 AC; 3 sharing ₹11,500 Non-AC / ₹12,500 AC. Daily stay is ₹500 per person: 1 day ₹500, 2 days ₹1,000, 3 days ₹1,500, 7 days ₹3,500. Contact management to confirm daily-stay arrangements.";
+    else if(lower.includes("food")||lower.includes("meal")) answer="Monthly residents receive breakfast, lunch and dinner, with vegetarian and non-vegetarian food, included in monthly rent. Contact management for meal timings and daily-stay arrangements.";
+    else if(lower.includes("laundry")||lower.includes("washing")) answer="A washing machine and self-service laundry are available with no additional laundry charge. Contact management for the housekeeping schedule.";
     else if(lower.includes("electricity")||lower.includes("bill buddy")) answer="Residents currently pay or recharge electricity through the Bill Buddy app. Direct integration with Bill Buddy is not available.";
     else if(lower.includes("advance")||lower.includes("deposit")||lower.includes("payment")||lower.includes("upi")) answer="Booking advance and security deposit are separate; each is currently quoted as ₹3,000–₹5,000 and must be confirmed with management. Payment contact: 7799478510. No verified UPI ID or QR code has been provided.";
     else if(lower.includes("room number")||lower.includes("available room")) answer="Your requested room number is shown in My accommodation. Management must confirm availability and the final assignment.";
@@ -116,15 +124,15 @@ export default function Dashboard() {
             </div>}
           </div>
         </div>
-        <div id="profile" className="mx-auto mt-10 flex max-w-6xl items-center gap-4 scroll-mt-6">
+        {(selectedSection==="home"||selectedSection==="profile")&&<div id="profile" className="mx-auto mt-10 flex max-w-6xl items-center gap-4 scroll-mt-6">
           {profilePhoto?<Image src={profilePhoto} alt="Your profile photo" width={64} height={64} unoptimized className="h-16 w-16 rounded-full border-2 border-white/40 object-cover"/>:<div aria-hidden="true" className="grid h-16 w-16 shrink-0 place-items-center rounded-full border-2 border-white/40 bg-white/10 text-xl font-bold">{username.slice(0,1).toUpperCase()}</div>}
           <div><p className="text-[#d9bd75]">Good morning</p><h1 className="mt-1 text-3xl font-bold">{username}</h1><p className="mt-1 text-sm capitalize text-white/70">{role||"resident"} profile</p>{profileError&&<p role="status" className="mt-1 text-xs text-white/75">{profileError}</p>}</div>
-        </div>
+        </div>}
       </header>
       <section className="mx-auto -mt-14 max-w-6xl px-5 lg:px-10">
-        {applicationError&&<p role="alert" className="mb-4 rounded-xl bg-red-50 p-4 text-sm font-bold text-red-800">{applicationError}</p>}
-        <div className="grid gap-4 md:grid-cols-[1.4fr_.6fr]">
-          <div id="room" className="scroll-mt-6 rounded-3xl bg-white p-6 shadow-xl shadow-[#173d31]/5">
+        {applicationError&&(selectedSection==="home"||selectedSection==="room"||selectedSection==="payments")&&<p role="alert" className="mb-4 rounded-xl bg-red-50 p-4 text-sm font-bold text-red-800">{applicationError}</p>}
+        <div className={`grid gap-4 ${selectedSection==="room"?"md:grid-cols-1":"md:grid-cols-[1.4fr_.6fr]"}`}>
+          {(selectedSection==="home"||selectedSection==="room")&&<div id="room" className="scroll-mt-6 rounded-3xl bg-white p-6 shadow-xl shadow-[#173d31]/5">
             <p className="text-sm text-[#7a817b]">My accommodation</p>
             <h2 className="mt-2 text-2xl font-bold">Room assignment details</h2>
             {joiningApplication?<><div className="mt-5 grid grid-cols-2 gap-4 border-t border-[#edf0ea] pt-5 text-sm sm:grid-cols-3">
@@ -139,17 +147,17 @@ export default function Dashboard() {
               {joiningApplication.roomFeatures&&<div className="col-span-2"><p className="text-xs text-[#8a918b]">Room features</p><p className="mt-1 font-bold">{joiningApplication.roomFeatures}</p></div>}
               <div><p className="text-xs text-[#8a918b]">Application ID</p><p className="mt-1 font-bold">{joiningApplication.applicationId}</p></div>
             </div><p className="mt-4 text-xs leading-5 text-[#667168]">Your room number is a request until management confirms the assignment. Status: <strong>{joiningApplication.status}</strong>.</p></>:<p className="mt-4 border-t border-[#edf0ea] pt-5 text-sm leading-6 text-[#667168]">{joiningApplication===undefined?"Loading your application details...":"No joining application is linked to this account yet."}</p>}
-          </div>
-          <div id="payments" className="scroll-mt-6 rounded-3xl bg-[#d9bd75] p-6 text-[#173d31]"><p className="text-sm font-bold">Payment information</p>{joiningApplication?<><p className="mt-3 text-sm">{joiningApplication.fullName} · {joiningApplication.applicationId}</p><p className="mt-3 text-2xl font-bold">₹{joiningApplication.monthlyRent.toLocaleString("en-IN")}</p><p className="text-sm">Monthly rent per person</p><div className="mt-4 space-y-2 border-t border-[#173d31]/15 pt-4 text-sm"><p>Booking advance: ₹3,000–₹5,000</p><p>Security deposit: ₹3,000–₹5,000</p><p className="font-bold">Payment status: not recorded</p></div><p className="mt-3 text-xs leading-5">Amounts and payment verification must be confirmed by management.</p></>:<p className="mt-3 text-sm">{joiningApplication===undefined?"Loading payment details...":"Submit a joining application to see the rent details here."}</p>}<button onClick={()=>{setPaymentInfoOpen(true);setAiOpen(false);setNoticesOpen(false)}} className="mt-5 w-full rounded-xl bg-[#173d31] py-3 text-sm font-bold text-white">Contact management</button></div>
+          </div>}
+          {(selectedSection==="home"||selectedSection==="payments")&&<div id="payments" className="scroll-mt-6 rounded-3xl bg-[#d9bd75] p-6 text-[#173d31]"><p className="text-sm font-bold">Payment information</p>{joiningApplication?<><p className="mt-3 text-sm">{joiningApplication.fullName} · {joiningApplication.applicationId}</p><p className="mt-3 text-2xl font-bold">₹{joiningApplication.monthlyRent.toLocaleString("en-IN")}</p><p className="text-sm">Monthly rent per person</p><div className="mt-4 space-y-2 border-t border-[#173d31]/15 pt-4 text-sm"><p>Booking advance: ₹3,000–₹5,000</p><p>Security deposit: ₹3,000–₹5,000</p><p className="font-bold">Payment status: not recorded</p></div><p className="mt-3 text-xs leading-5">Amounts and payment verification must be confirmed by management.</p></>:<p className="mt-3 text-sm">{joiningApplication===undefined?"Loading payment details...":"Submit a joining application to see the rent details here."}</p>}<button onClick={()=>{setPaymentInfoOpen(true);setAiOpen(false);setNoticesOpen(false)}} className="mt-5 w-full rounded-xl bg-[#173d31] py-3 text-sm font-bold text-white">Contact management</button></div>}
         </div>
-        <div id="services" className="mt-8 scroll-mt-6 flex items-center justify-between"><h2 className="text-xl font-bold">Services</h2><Link href="/complaint" className="text-sm font-bold text-[#52705d]">Request support</Link></div>
+        {(selectedSection==="home"||selectedSection==="services")&&<><div id="services" className="mt-8 scroll-mt-6 flex items-center justify-between"><h2 className="text-xl font-bold">Services</h2><Link href="/complaint" className="text-sm font-bold text-[#52705d]">Raise other complaint</Link></div>
         <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
           {services.map(([title,icon,href])=>{
             const icons: Record<string, typeof BedDouble>={BedDouble,IndianRupee,Wrench,Sparkles,Droplets,Wifi,Zap,Grid2X2,UserPlus:User};
             const Icon=icons[icon]||Grid2X2;
-            return <Link key={title} href={href} className="group rounded-2xl border border-[#173d31]/8 bg-white p-5 shadow-sm transition hover:-translate-y-1 hover:shadow-lg"><div className="grid h-11 w-11 place-items-center rounded-xl bg-[#edf3e8] text-[#315945]"><Icon size={21}/></div><p className="mt-4 text-sm font-bold">{title}</p></Link>
+            return <Link key={title} href={href} onClick={title==="My Room"?()=>selectSection("room"):title==="Pay Rent"?()=>selectSection("payments"):undefined} target={title==="Electricity"?"_blank":undefined} rel={title==="Electricity"?"noopener noreferrer":undefined} className="group rounded-2xl border border-[#173d31]/8 bg-white p-5 shadow-sm transition hover:-translate-y-1 hover:shadow-lg"><div className="grid h-11 w-11 place-items-center rounded-xl bg-[#edf3e8] text-[#315945]"><Icon size={21}/></div><p className="mt-4 text-sm font-bold">{title}</p></Link>
           })}
-        </div>
+        </div></>}
       </section>
       {aiOpen&&<aside role="dialog" aria-label="Oliva AI Agent" className="fixed bottom-20 right-4 z-50 w-[calc(100%-2rem)] max-w-sm overflow-hidden rounded-3xl border border-[#dfe3dc] bg-white shadow-2xl lg:bottom-6">
         <div className="flex items-center justify-between bg-[#173d31] px-5 py-4 text-white"><div className="flex items-center gap-3"><div className="grid h-9 w-9 place-items-center rounded-full bg-[#d9bd75] text-[#173d31]"><Bot size={20}/></div><div><p className="font-bold">Oliva AI Agent</p><p className="text-xs text-white/70">PG information only</p></div></div><button onClick={()=>setAiOpen(false)} aria-label="Close AI agent"><X size={20}/></button></div>
@@ -168,11 +176,11 @@ export default function Dashboard() {
       </aside>}
       <nav className="fixed inset-x-0 bottom-0 z-40 border-t border-[#173d31]/10 bg-white/95 px-4 py-3 backdrop-blur lg:hidden">
         <div className={`grid ${photoPinned?"grid-cols-5":"grid-cols-4"} text-center text-[10px] font-bold text-[#748076]`}>
-          {photoPinned&&<a href="#profile" className="text-[#173d31]" onClick={()=>{setAiOpen(false);setNoticesOpen(false);setPaymentInfoOpen(false)}} aria-label="Open profile"><span className="mx-auto mb-1 grid h-6 w-6 place-items-center rounded-full bg-black text-xs font-bold text-white">N</span>Profile</a>}
-          <a href="#home" className="text-[#173d31]" onClick={()=>{setAiOpen(false);setNoticesOpen(false);setPaymentInfoOpen(false)}}><Home className="mx-auto mb-1" size={20}/>Home</a>
-          <a href="#room" onClick={()=>{setAiOpen(false);setNoticesOpen(false);setPaymentInfoOpen(false)}}><BedDouble className="mx-auto mb-1" size={20}/>My Room</a>
-          <a href="#payments" onClick={()=>{setAiOpen(false);setNoticesOpen(false);setPaymentInfoOpen(false)}}><CreditCard className="mx-auto mb-1" size={20}/>Payments</a>
-          <a href="#services" onClick={()=>{setAiOpen(false);setNoticesOpen(false);setPaymentInfoOpen(false)}}><Grid2X2 className="mx-auto mb-1" size={20}/>Services</a>
+          {photoPinned&&<button type="button" onClick={()=>selectSection("profile")} className={selectedSection==="profile"?"text-[#173d31]":"text-[#748076]"} aria-label="Open profile"><span className="mx-auto mb-1 grid h-6 w-6 place-items-center rounded-full bg-black text-xs font-bold text-white">N</span>Profile</button>}
+          <button type="button" onClick={()=>selectSection("home")} className={selectedSection==="home"?"text-[#173d31]":"text-[#748076]"}><Home className="mx-auto mb-1" size={20}/>Home</button>
+          <button type="button" onClick={()=>selectSection("room")} className={selectedSection==="room"?"text-[#173d31]":"text-[#748076]"}><BedDouble className="mx-auto mb-1" size={20}/>My Room</button>
+          <button type="button" onClick={()=>selectSection("payments")} className={selectedSection==="payments"?"text-[#173d31]":"text-[#748076]"}><CreditCard className="mx-auto mb-1" size={20}/>Payments</button>
+          <button type="button" onClick={()=>selectSection("services")} className={selectedSection==="services"?"text-[#173d31]":"text-[#748076]"}><Grid2X2 className="mx-auto mb-1" size={20}/>Services</button>
         </div>
       </nav>
     </main>

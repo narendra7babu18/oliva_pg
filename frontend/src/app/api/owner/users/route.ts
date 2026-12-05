@@ -9,8 +9,8 @@ export async function GET(request: NextRequest) {
   const token = request.cookies.get("oliva_session")?.value;
   try {
     const user = await getActiveSessionUser(token);
-    if (user?.role !== "owner") {
-      return NextResponse.json({ error: "Owner access is required." }, { status: 403 });
+    if (!user || !["owner", "supervisor"].includes(user.role)) {
+      return NextResponse.json({ error: "Owner or supervisor access is required." }, { status: 403 });
     }
     const result = await getPool().query(
       `SELECT u.id, u.username, u.display_name, u.email, u.phone, u.status, u.created_at, r.name AS role
@@ -20,7 +20,9 @@ export async function GET(request: NextRequest) {
     );
     const registrations = readExcel("Registrations");
     const payments = readExcel("Payments");
-    const complaints = readExcel("Complaints");
+    const complaints = readExcel("Complaints").filter(record =>
+      user.role === "owner" || String(record["Supervisor ID"] ?? "") === user.id,
+    );
     const requests = readExcel("Supervisor Requests");
     const users = result.rows.map((row) => {
       const registration = registrations.find(record => record["Resident ID"] === row.id);
@@ -84,6 +86,9 @@ export async function GET(request: NextRequest) {
     }));
 
     if (request.nextUrl.searchParams.get("format") === "xlsx") {
+      if (user.role !== "owner") {
+        return NextResponse.json({ error: "Owner access is required to export reports." }, { status: 403 });
+      }
       const worksheet = XLSX.utils.json_to_sheet(users.map((row) => ({
         "User ID": row.userId,
         "Login ID": row.username,
@@ -116,7 +121,13 @@ export async function GET(request: NextRequest) {
       });
     }
 
-    return NextResponse.json({ users, complaints: complaintRows, payments: paymentRows, requests: requestRows }, { headers: { "Cache-Control": "private, no-store" } });
+    return NextResponse.json({
+      users,
+      complaints: complaintRows,
+      payments: user.role === "owner" ? paymentRows : [],
+      requests: user.role === "owner" ? requestRows : [],
+      role: user.role,
+    }, { headers: { "Cache-Control": "private, no-store" } });
   } catch (error) {
     console.error("Owner account list failed:", error);
     return NextResponse.json({ error: "Could not load accounts. Check database setup." }, { status: 503 });
@@ -126,33 +137,78 @@ export async function GET(request: NextRequest) {
 export async function PATCH(request: NextRequest) {
   const token = request.cookies.get("oliva_session")?.value;
   try {
-    const owner = await getActiveSessionUser(token);
-    if (owner?.role !== "owner") {
-      return NextResponse.json({ error: "Owner access is required." }, { status: 403 });
+    const actor = await getActiveSessionUser(token);
+    if (!actor || !["owner", "supervisor"].includes(actor.role)) {
+      return NextResponse.json({ error: "Owner or supervisor access is required." }, { status: 403 });
     }
 
     const body = await request.json();
     const { type, id, status } = body;
+    if (actor.role === "supervisor") {
+      if (type !== "complaint" || typeof id !== "string" || !["Completed - Pending Owner", "Incomplete"].includes(status)) {
+        return NextResponse.json({ error: "Supervisors can only update their assigned work." }, { status: 403 });
+      }
+      const updated = updateExcel(
+        "Complaints",
+        record => String(record["Complaint ID"] ?? "") === id
+          && String(record["Supervisor ID"] ?? "") === actor.id
+          && !["Completed - Pending Owner", "Closed"].includes(String(record.Status ?? "")),
+        record => ({ ...record, Status: status }),
+      );
+      if (updated !== 1) {
+        return NextResponse.json({ error: "Assigned complaint was not found." }, { status: 404 });
+      }
+      return NextResponse.json({ ok: true });
+    }
+
+    if (type === "assignment") {
+      if (typeof id !== "string" || typeof body.supervisorId !== "string") {
+        return NextResponse.json({ error: "Choose a complaint and supervisor." }, { status: 400 });
+      }
+      let supervisorName = "";
+      if (body.supervisorId) {
+        const supervisor = await getPool().query(
+          `SELECT u.display_name FROM users u
+           JOIN roles r ON r.id = u.role_id
+           WHERE u.id = $1 AND r.name = 'supervisor' AND u.status = 'active'`,
+          [body.supervisorId],
+        );
+        if (supervisor.rowCount !== 1) {
+          return NextResponse.json({ error: "Active supervisor was not found." }, { status: 404 });
+        }
+        supervisorName = supervisor.rows[0].display_name;
+      }
+      const updated = updateExcel(
+        "Complaints",
+        record => String(record["Complaint ID"] ?? "") === id,
+        record => ({ ...record, "Supervisor ID": body.supervisorId, Supervisor: supervisorName }),
+      );
+      if (updated !== 1) {
+        return NextResponse.json({ error: "Complaint was not found." }, { status: 404 });
+      }
+      return NextResponse.json({ ok: true });
+    }
+
     if (type === "user" && typeof id === "string" && status === "inactive") {
       const result = await getPool().query(
         `UPDATE users SET status = 'inactive'
            WHERE id = $1 AND id <> $2
              AND role_id = 1 AND status <> 'inactive'
            RETURNING id`,
-        [id, owner.id],
+        [id, actor.id],
       );
       if (result.rowCount !== 1) {
         return NextResponse.json({ error: "Resident account was not found or is already inactive." }, { status: 404 });
       }
       await getPool().query(
         "INSERT INTO audit_logs (id, actor_id, action, entity_type, entity_id) VALUES ($1, $2, 'account_deactivated', 'user', $3)",
-        [crypto.randomUUID(), owner.id, id],
+        [crypto.randomUUID(), actor.id, id],
       );
       return NextResponse.json({ ok: true });
     }
 
     const sheets: Record<string, { sheet: string; key: string; statuses: string[] }> = {
-      complaint: { sheet: "Complaints", key: "Complaint ID", statuses: ["Open", "In Progress", "Resolved"] },
+      complaint: { sheet: "Complaints", key: "Complaint ID", statuses: ["Open", "In Progress", "Resolved", "Incomplete", "Closed"] },
       payment: { sheet: "Payments", key: "Payment ID", statuses: ["Paid", "Unpaid"] },
       request: { sheet: "Supervisor Requests", key: "Request ID", statuses: ["Pending", "Approved", "Completed", "Rejected"] },
     };
@@ -160,12 +216,24 @@ export async function PATCH(request: NextRequest) {
     if (!target || typeof id !== "string" || !target.statuses.includes(status)) {
       return NextResponse.json({ error: "Choose a valid record and status." }, { status: 400 });
     }
+    let ownerCloseRequiresCompletion = false;
     const updated = updateExcel(
       target.sheet,
-      record => String(record[target.key] ?? "") === id,
+      record => {
+        const matchesId = String(record[target.key] ?? "") === id;
+        if (type === "complaint" && status === "Closed" && matchesId
+          && String(record.Status ?? "") !== "Completed - Pending Owner") {
+          ownerCloseRequiresCompletion = true;
+          return false;
+        }
+        return matchesId;
+      },
       record => ({ ...record, Status: status }),
     );
     if (updated !== 1) {
+      if (ownerCloseRequiresCompletion) {
+        return NextResponse.json({ error: "Only work marked completed by a supervisor can be closed." }, { status: 409 });
+      }
       return NextResponse.json({ error: "Record was not found." }, { status: 404 });
     }
     return NextResponse.json({ ok: true });

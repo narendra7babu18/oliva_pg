@@ -4,7 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { ArrowLeft, KeyRound, UserRound } from "lucide-react";
+import { ArrowLeft, Eye, EyeOff, KeyRound, UserRound } from "lucide-react";
 
 const verhoeffMultiplication = [
   [0,1,2,3,4,5,6,7,8,9],[1,2,3,4,0,6,7,8,9,5],[2,3,4,0,1,7,8,9,5,6],[3,4,0,1,2,8,9,5,6,7],[4,0,1,2,3,9,5,6,7,8],
@@ -36,6 +36,7 @@ export default function LoginPage() {
   const [creating, setCreating] = useState(false);
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const [fullName, setFullName] = useState("");
   const [phone, setPhone] = useState("");
   const [email, setEmail] = useState("");
@@ -125,14 +126,14 @@ export default function LoginPage() {
               <label className="text-sm font-bold">Room number<input value={roomNumber} onChange={e=>setRoomNumber(e.target.value)} maxLength={20} required placeholder="e.g. 204" className="mt-2 w-full rounded-xl border border-[#b9c1b7] px-4 py-3 font-normal"/></label>
               <div className="grid gap-4 md:col-span-2 md:grid-cols-2">
                 <label className="text-sm font-bold">User ID<input value={username} onChange={e=>setUsername(e.target.value.toLowerCase())} autoComplete="username" pattern="[a-z0-9._-]{3,32}" minLength={3} maxLength={32} required placeholder="3–32 letters or numbers" className="mt-2 w-full rounded-xl border border-[#b9c1b7] px-4 py-3 font-normal"/></label>
-                <label className="text-sm font-bold">Password<input value={password} onChange={e=>setPassword(e.target.value)} type="password" autoComplete="new-password" minLength={10} maxLength={128} required placeholder="At least 10 characters" className="mt-2 w-full rounded-xl border border-[#b9c1b7] px-4 py-3 font-normal"/></label>
+                <label className="text-sm font-bold">Password<div className="mt-2 flex items-center rounded-xl border border-[#b9c1b7] px-4"><input value={password} onChange={e=>setPassword(e.target.value)} type={showPassword?"text":"password"} autoComplete="new-password" minLength={10} maxLength={128} required placeholder="At least 10 characters" className="w-full py-3 font-normal outline-none"/><button type="button" onClick={()=>setShowPassword(value=>!value)} aria-label={showPassword?"Hide password":"Show password"} className="ml-2 text-[#526158]">{showPassword?<EyeOff size={19}/>:<Eye size={19}/>}</button></div></label>
               </div>
             </div>
           ) : (
             <>
               <p className="mb-6 text-center text-sm text-[#374151]">Sign in with your Oliva user ID and password.</p>
               <label className="mb-4 block text-sm font-bold text-[#111827]">User ID<div className="mt-2 flex items-center rounded-xl border border-[#b9c1b7] px-4"><UserRound size={18} className="text-[#526158]"/><input value={username} onChange={e=>setUsername(e.target.value)} autoComplete="username" className="w-full px-3 py-3.5 font-normal outline-none" placeholder="Your user ID"/></div></label>
-              <label className="block text-sm font-bold text-[#111827]">Password<div className="mt-2 flex items-center rounded-xl border border-[#b9c1b7] px-4"><KeyRound size={18} className="text-[#526158]"/><input value={password} onChange={e=>setPassword(e.target.value)} type="password" autoComplete="current-password" className="w-full px-3 py-3.5 font-normal outline-none" placeholder="Your password"/></div></label>
+              <label className="block text-sm font-bold text-[#111827]">Password<div className="mt-2 flex items-center rounded-xl border border-[#b9c1b7] px-4"><KeyRound size={18} className="text-[#526158]"/><input value={password} onChange={e=>setPassword(e.target.value)} type={showPassword?"text":"password"} autoComplete="current-password" className="w-full px-3 py-3.5 font-normal outline-none" placeholder="Your password"/><button type="button" onClick={()=>setShowPassword(value=>!value)} aria-label={showPassword?"Hide password":"Show password"} className="text-[#526158]">{showPassword?<EyeOff size={19}/>:<Eye size={19}/>}</button></div></label>
               {!creating && <Link href="/forgot-password" className="mt-4 block text-center text-sm font-bold text-[#526158] underline">Forgot password</Link>}
             </>
           )}

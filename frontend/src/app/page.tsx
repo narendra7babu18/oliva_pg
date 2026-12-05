@@ -192,12 +192,12 @@ export default function Home() {
             <div id="food" className="rounded-3xl bg-[#173d31] p-7 text-white">
               <p className="text-sm font-bold uppercase tracking-[0.2em] text-[#d9bd75]">Food &amp; dining</p>
               <h3 className="mt-3 text-2xl font-bold">Breakfast, lunch &amp; dinner</h3>
-              <p className="mt-3 leading-7 text-white/80">Monthly residents receive meals included in monthly rent. Vegetarian and non-vegetarian food are available. Meal timings, menu and daily-stay meal inclusion have not been confirmed.</p>
+              <p className="mt-3 leading-7 text-white/80">Monthly residents receive meals included in monthly rent. Vegetarian and non-vegetarian food are available. Contact management for meal timings, menu and daily-stay meal arrangements.</p>
             </div>
             <div className="rounded-3xl bg-[#f7f8f4] p-7">
               <p className="text-sm font-bold uppercase tracking-[0.2em] text-[#a18138]">Building access</p>
               <h3 className="mt-3 text-2xl font-bold">Shared spaces</h3>
-              <p className="mt-3 leading-7 text-[#667168]">24/7 lift access, free balcony and terrace access, and a clothes-drying area. Laundry is self-service using the washing machine, with no additional laundry charge. Housekeeping is available; schedule to be confirmed.</p>
+              <p className="mt-3 leading-7 text-[#667168]">24/7 lift access, free balcony and terrace access, and a clothes-drying area. Laundry is self-service using the washing machine, with no additional laundry charge. Contact management for the housekeeping schedule.</p>
             </div>
           </div>
         </div>
@@ -220,8 +220,6 @@ export default function Home() {
             <ul className="mt-4 space-y-3 text-[#667168]">
               <li><strong className="text-[#17231d]">Electricity:</strong> Residents pay/recharge through the Bill Buddy app.</li>
               <li><strong className="text-[#17231d]">Room allocation:</strong> Requested room numbers, beds and availability must be confirmed with management.</li>
-              <li><strong className="text-[#17231d]">Not confirmed:</strong> Refrigerator and work-from-home area availability.</li>
-              <li><strong className="text-[#17231d]">Policies:</strong> Minimum stay, check-in/out times, cancellation and refund details are not yet confirmed.</li>
             </ul>
           </div>
         </div>

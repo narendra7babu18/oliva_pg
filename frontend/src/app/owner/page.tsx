@@ -13,6 +13,7 @@ type Account = {
 export default function OwnerDashboard() {
   const [accounts, setAccounts] = useState<(Account & { paymentStatus?: string; complaintStatus?: string })[]>([]);
   const [complaintCount, setComplaintCount] = useState(0);
+  const [ownerReviewCount, setOwnerReviewCount] = useState(0);
   const [requestCount, setRequestCount] = useState(0);
   const [error, setError] = useState("");
 
@@ -23,6 +24,7 @@ export default function OwnerDashboard() {
         if (!response.ok) throw new Error(result.error || "Could not load owner totals.");
         setAccounts(result.users);
         setComplaintCount(result.complaints.filter((complaint: { Status: string }) => !["resolved", "closed", "solved"].includes(complaint.Status.toLowerCase())).length);
+        setOwnerReviewCount(result.complaints.filter((complaint: { Status: string }) => complaint.Status === "Completed - Pending Owner").length);
         setRequestCount(result.requests.filter((item: { Status: string }) => item.Status.toLowerCase() === "pending").length);
       })
       .catch(reason => setError(reason instanceof Error ? reason.message : "Could not load owner totals."));
@@ -34,6 +36,7 @@ export default function OwnerDashboard() {
     { label: "Supervisors · active / total", value: `${activeCount("supervisor")} / ${accounts.filter(account => account.role === "supervisor").length}`, icon: Users },
     { label: "Residents with payment not recorded", value: accounts.filter(account => account.role === "resident" && account.paymentStatus === "Not recorded").length, icon: CreditCard },
     { label: "Open complaints", value: complaintCount, icon: ClipboardList },
+    { label: "Completed work awaiting owner closure", value: ownerReviewCount, icon: ClipboardList },
     { label: "Pending supervisor requests", value: requestCount, icon: ClipboardList },
   ];
 

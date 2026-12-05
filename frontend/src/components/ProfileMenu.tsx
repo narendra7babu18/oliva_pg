@@ -30,12 +30,12 @@ export default function ProfileMenu({ role }: ProfileMenuProps) {
           <Link href="/account" onClick={() => setOpen(false)} className="flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left text-sm font-bold hover:bg-[#edf3e8]">
             <Settings size={17} />My profile
           </Link>
-          {role === "owner" && (
+          {["owner", "supervisor"].includes(role) && (
             <Link href="/owner/users" onClick={() => setOpen(false)} className="flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left text-sm font-bold hover:bg-[#edf3e8]">
-              <Users size={17} />Owner account directory
+              <Users size={17} />Account directory
             </Link>
           )}
-          {["owner", "supervisor"].includes(role) && (
+          {role === "owner" && (
             <Link href="/manage-users" onClick={() => setOpen(false)} className="flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left text-sm font-bold hover:bg-[#edf3e8]">
               <User size={17} />Create account
             </Link>

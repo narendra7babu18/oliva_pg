@@ -14,8 +14,8 @@ export async function POST(request: NextRequest) {
     console.error("Management account authorization failed:", error);
     return NextResponse.json({ error: "Authentication database is unavailable." }, { status: 503 });
   }
-  if (!actor || !["owner", "supervisor"].includes(actor.role)) {
-    return NextResponse.json({ error: "Owner or supervisor access is required." }, { status: 403 });
+  if (!actor || actor.role !== "owner") {
+    return NextResponse.json({ error: "Owner access is required to create management accounts." }, { status: 403 });
   }
 
   const body = await request.json();
@@ -23,8 +23,7 @@ export async function POST(request: NextRequest) {
   const fullName = typeof body.fullName === "string" ? body.fullName.trim() : "";
   const password = typeof body.password === "string" ? body.password : "";
   const role = body.role;
-  if (!["resident", "supervisor", "owner"].includes(role)
-    || (actor.role === "supervisor" && role !== "resident")) {
+  if (!["resident", "supervisor", "owner"].includes(role)) {
     return NextResponse.json({ error: "You cannot create an account with that role." }, { status: 403 });
   }
   if (!/^[a-z0-9._-]{3,32}$/.test(username) || fullName.length < 2 || fullName.length > 100

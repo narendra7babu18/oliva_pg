@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, Eye, EyeOff } from "lucide-react";
 import LogoutButton from "@/components/LogoutButton";
 
 export default function AccountPage() {
@@ -11,6 +11,8 @@ export default function AccountPage() {
   const [role, setRole] = useState("");
   const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
+  const [showCurrentPassword, setShowCurrentPassword] = useState(false);
+  const [showNewPassword, setShowNewPassword] = useState(false);
   const [recoveryCode, setRecoveryCode] = useState("");
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
@@ -93,10 +95,10 @@ export default function AccountPage() {
                 <input value={displayName} onChange={event => setDisplayName(event.target.value)} autoComplete="name" required minLength={2} maxLength={100} className="mt-2 w-full rounded-xl border border-[#b9c1b7] px-4 py-3 font-normal" />
               </label>
               <label className="block text-sm font-bold">Current password
-                <input value={currentPassword} onChange={event => setCurrentPassword(event.target.value)} type="password" autoComplete="current-password" required className="mt-2 w-full rounded-xl border border-[#b9c1b7] px-4 py-3 font-normal" />
+                <span className="mt-2 flex items-center rounded-xl border border-[#b9c1b7] px-4"><input value={currentPassword} onChange={event => setCurrentPassword(event.target.value)} type={showCurrentPassword ? "text" : "password"} autoComplete="current-password" required className="w-full py-3 font-normal outline-none" /><button type="button" onClick={() => setShowCurrentPassword(value => !value)} aria-label={showCurrentPassword ? "Hide current password" : "Show current password"} className="text-[#526158]">{showCurrentPassword ? <EyeOff size={19} /> : <Eye size={19} />}</button></span>
               </label>
               <label className="block text-sm font-bold">New password <span className="font-normal text-[#667168]">(leave blank to keep current)</span>
-                <input value={newPassword} onChange={event => setNewPassword(event.target.value)} type="password" autoComplete="new-password" minLength={10} maxLength={128} className="mt-2 w-full rounded-xl border border-[#b9c1b7] px-4 py-3 font-normal" />
+                <span className="mt-2 flex items-center rounded-xl border border-[#b9c1b7] px-4"><input value={newPassword} onChange={event => setNewPassword(event.target.value)} type={showNewPassword ? "text" : "password"} autoComplete="new-password" minLength={10} maxLength={128} className="w-full py-3 font-normal outline-none" /><button type="button" onClick={() => setShowNewPassword(value => !value)} aria-label={showNewPassword ? "Hide new password" : "Show new password"} className="text-[#526158]">{showNewPassword ? <EyeOff size={19} /> : <Eye size={19} />}</button></span>
               </label>
               <button type="submit" disabled={saving || loading} className="w-full rounded-xl bg-[#173d31] py-4 font-bold text-white disabled:opacity-60">{saving ? "Saving..." : "Save account changes"}</button>
             </form>
