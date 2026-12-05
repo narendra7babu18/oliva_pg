@@ -6,7 +6,7 @@ PG management system for Oliva Mens & Colive in Madhapur, Hyderabad.
 
 The app uses PostgreSQL user IDs and passwords. It does not use Google login and never stores plaintext passwords.
 
-- Residents can create their own account from `/login`.
+- Residents can create their own account from `/login`, then sign in with their new credentials.
 - Resident account creation at `/login` collects account credentials and joining details together.
 - Residents, supervisors, and owners can update their login ID, name, or password from **My account** while signed in.
 - All account types can recover a forgotten password with a one-time recovery code generated in **My account**. The code is shown once, so users must save it before losing access.

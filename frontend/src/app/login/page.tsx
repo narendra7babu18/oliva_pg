@@ -3,7 +3,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import { ArrowLeft, KeyRound, UserRound } from "lucide-react";
 
 const verhoeffMultiplication = [
@@ -33,7 +33,6 @@ function isValidDate(value: string) {
 
 export default function LoginPage() {
   const router = useRouter();
-  const videoRef = useRef<HTMLVideoElement>(null);
   const [creating, setCreating] = useState(false);
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
@@ -41,65 +40,18 @@ export default function LoginPage() {
   const [phone, setPhone] = useState("");
   const [email, setEmail] = useState("");
   const [aadhaarNumber, setAadhaarNumber] = useState("");
-  const [profilePhoto, setProfilePhoto] = useState("");
-  const [photoConsent, setPhotoConsent] = useState(false);
-  const [cameraStream, setCameraStream] = useState<MediaStream|null>(null);
-  const [cameraError, setCameraError] = useState("");
   const [sharing, setSharing] = useState("2 Sharing");
   const [roomType, setRoomType] = useState("AC");
   const [roomNumber, setRoomNumber] = useState("");
   const [joiningDate, setJoiningDate] = useState("");
-  const [roomFeatures, setRoomFeatures] = useState("");
   const [message, setMessage] = useState("");
+  const [accountCreated, setAccountCreated] = useState(false);
   const [submitting, setSubmitting] = useState(false);
-
-  useEffect(() => () => cameraStream?.getTracks().forEach(track => track.stop()), [cameraStream]);
-
-  function stopCamera() {
-    if (videoRef.current) videoRef.current.srcObject = null;
-    cameraStream?.getTracks().forEach(track => track.stop());
-    setCameraStream(null);
-  }
-
-  async function startCamera() {
-    setCameraError("");
-    if (!navigator.mediaDevices?.getUserMedia) {
-      setCameraError("Live camera capture is not available in this browser.");
-      return;
-    }
-    try {
-      const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "user" }, audio: false });
-      if (videoRef.current) {
-        videoRef.current.srcObject = stream;
-        await videoRef.current.play();
-      }
-      setCameraStream(stream);
-    } catch {
-      setCameraError("Allow camera access to capture your required profile photo.");
-    }
-  }
-
-  function capturePhoto() {
-    const video = videoRef.current;
-    if (!video || video.videoWidth === 0 || video.videoHeight === 0) {
-      setCameraError("Wait for the camera preview, then capture again.");
-      return;
-    }
-    const scale = Math.min(1, 720 / video.videoWidth, 720 / video.videoHeight);
-    const canvas = document.createElement("canvas");
-    canvas.width = Math.round(video.videoWidth * scale);
-    canvas.height = Math.round(video.videoHeight * scale);
-    const context = canvas.getContext("2d");
-    if (!context) return;
-    context.drawImage(video, 0, 0, canvas.width, canvas.height);
-    setProfilePhoto(canvas.toDataURL("image/jpeg", 0.82));
-    setCameraError("");
-    stopCamera();
-  }
 
   async function submit() {
     if (submitting) return;
     setMessage("");
+    setAccountCreated(false);
     if (!username.trim() || !password) {
       setMessage("Enter your user ID and password.");
       return;
@@ -107,16 +59,16 @@ export default function LoginPage() {
     if (creating) {
       if (!fullName.trim() || !/^\+?[0-9][0-9\s()-]{6,18}[0-9]$/.test(phone.trim())
         || !email.trim() || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)
-        || !isValidAadhaar(aadhaarNumber) || !profilePhoto || !photoConsent
-        || !roomNumber.trim() || !isValidDate(joiningDate) || !roomFeatures.trim()) {
-        setMessage("Check the required details: valid phone and email, Aadhaar, joining date, room details, and live photo consent.");
+        || !isValidAadhaar(aadhaarNumber)
+        || !roomNumber.trim() || !isValidDate(joiningDate)) {
+        setMessage("Check the required details: valid phone and email, Aadhaar, joining date, and room details.");
         return;
       }
     }
     setSubmitting(true);
     try {
       const body = creating
-        ? { username, fullName, phone, email, password, aadhaarLast4: aadhaarNumber.slice(-4), profilePhoto, photoConsent, sharing, roomType, roomNumber: roomNumber.trim(), joiningDate, roomFeatures: roomFeatures.trim() }
+        ? { username, fullName, phone, email, password, aadhaarLast4: aadhaarNumber.slice(-4), sharing, roomType, roomNumber: roomNumber.trim(), joiningDate }
         : { username, password };
       const response = await fetch(creating ? "/api/auth/register" : "/api/auth/login", {
         method: "POST",
@@ -128,18 +80,20 @@ export default function LoginPage() {
         setMessage(result.error || "Unable to complete your request.");
         return;
       }
-      stopCamera();
       if (creating) {
-        router.replace("/dashboard");
-      } else {
-        const callbackUrl = new URLSearchParams(window.location.search).get("callbackUrl");
-        const roleHome = result.role === "owner" ? "/owner" : result.role === "supervisor" ? "/supervisor" : "/dashboard";
-        const allowedCallback = callbackUrl?.startsWith("/") && !callbackUrl.startsWith("//")
-          && ((result.role === "resident" && ["/dashboard", "/my-complaints", "/complaint", "/account"].some(prefix => callbackUrl.startsWith(prefix)))
-            || (result.role === "supervisor" && ["/supervisor", "/manage-users", "/account"].some(prefix => callbackUrl.startsWith(prefix)))
-            || (result.role === "owner" && ["/owner", "/manage-users", "/account"].some(prefix => callbackUrl.startsWith(prefix))));
-        router.replace(allowedCallback && callbackUrl ? callbackUrl : roleHome);
+        setCreating(false);
+        setPassword("");
+        setMessage("Account created. Please log in with your new credentials.");
+        setAccountCreated(true);
+        return;
       }
+      const callbackUrl = new URLSearchParams(window.location.search).get("callbackUrl");
+      const roleHome = result.role === "owner" ? "/owner" : result.role === "supervisor" ? "/supervisor" : "/dashboard";
+      const allowedCallback = callbackUrl?.startsWith("/") && !callbackUrl.startsWith("//")
+        && ((result.role === "resident" && ["/dashboard", "/my-complaints", "/complaint", "/account"].some(prefix => callbackUrl.startsWith(prefix)))
+          || (result.role === "supervisor" && ["/supervisor", "/manage-users", "/account"].some(prefix => callbackUrl.startsWith(prefix)))
+          || (result.role === "owner" && ["/owner", "/manage-users", "/account"].some(prefix => callbackUrl.startsWith(prefix))));
+      router.replace(allowedCallback && callbackUrl ? callbackUrl : roleHome);
       router.refresh();
     } catch {
       setMessage("Unable to reach the sign-in service. Check your connection and try again.");
@@ -156,7 +110,7 @@ export default function LoginPage() {
           <div><p className="text-5xl font-bold">Welcome home.</p><p className="mt-4 text-white/75">A comfortable stay, a connected community.</p></div>
         </div>
       </section>
-      <section className="grid place-items-start px-4 py-8 lg:place-items-center">
+      <section className="grid place-items-center px-4 py-8">
         <div className={`w-full rounded-[28px] bg-white p-6 shadow-2xl md:p-8 ${creating ? "max-w-3xl" : "max-w-md"}`}>
           <div className="mb-6 text-center"><Image src="/oliva-logo-v3.png" alt="Oliva Mens and Colive" width={180} height={120} priority className="mx-auto h-20 w-32 rounded-2xl bg-black object-contain"/><h1 className="mt-4 text-2xl font-bold text-[#111827]">{creating ? "Create your Oliva account" : "Welcome to Oliva"}</h1></div>
           {creating ? (
@@ -169,21 +123,10 @@ export default function LoginPage() {
               <label className="text-sm font-bold">Room sharing name<select value={sharing} onChange={e=>setSharing(e.target.value)} className="mt-2 w-full rounded-xl border border-[#b9c1b7] px-4 py-3 font-normal"><option>1 Sharing</option><option>2 Sharing</option><option>3 Sharing</option></select></label>
               <label className="text-sm font-bold">Room type<select value={roomType} onChange={e=>setRoomType(e.target.value)} className="mt-2 w-full rounded-xl border border-[#b9c1b7] px-4 py-3 font-normal"><option>AC</option><option>Non-AC</option></select></label>
               <label className="text-sm font-bold">Room number<input value={roomNumber} onChange={e=>setRoomNumber(e.target.value)} maxLength={20} required placeholder="e.g. 204" className="mt-2 w-full rounded-xl border border-[#b9c1b7] px-4 py-3 font-normal"/></label>
-              <label className="text-sm font-bold">User ID<input value={username} onChange={e=>setUsername(e.target.value.toLowerCase())} autoComplete="username" pattern="[a-z0-9._-]{3,32}" minLength={3} maxLength={32} required placeholder="3–32 letters or numbers" className="mt-2 w-full rounded-xl border border-[#b9c1b7] px-4 py-3 font-normal"/></label>
-              <label className="text-sm font-bold md:col-span-2">Password<input value={password} onChange={e=>setPassword(e.target.value)} type="password" autoComplete="new-password" minLength={10} maxLength={128} required placeholder="At least 10 characters" className="mt-2 w-full rounded-xl border border-[#b9c1b7] px-4 py-3 font-normal"/></label>
-              <label className="text-sm font-bold md:col-span-2">Room features<textarea value={roomFeatures} onChange={e=>setRoomFeatures(e.target.value)} maxLength={300} rows={3} required placeholder="e.g. attached bathroom, balcony, cupboard, study table" className="mt-2 w-full resize-none rounded-xl border border-[#b9c1b7] px-4 py-3 font-normal"/></label>
-              <div className="md:col-span-2 rounded-2xl border border-[#dde3da] p-4">
-                <p className="text-sm font-bold">Live profile photo</p>
-                <div className="mt-3 flex flex-wrap gap-3">
-                  {!cameraStream && !profilePhoto && <button type="button" onClick={()=>void startCamera()} className="rounded-xl bg-[#173d31] px-4 py-3 text-sm font-bold text-white">Start camera</button>}
-                  {cameraStream && <button type="button" onClick={capturePhoto} className="rounded-xl bg-[#173d31] px-4 py-3 text-sm font-bold text-white">Capture photo</button>}
-                  {profilePhoto && <button type="button" onClick={()=>{setProfilePhoto("");void startCamera();}} className="rounded-xl border border-[#173d31] px-4 py-3 text-sm font-bold text-[#173d31]">Retake photo</button>}
-                </div>
-                <video ref={videoRef} autoPlay playsInline muted className={`${cameraStream && !profilePhoto ? "block" : "hidden"} mt-4 aspect-video w-full max-w-md rounded-xl bg-black object-cover`}/>
-                {profilePhoto && <div className="mt-4"><Image src={profilePhoto} alt="Captured profile photo" width={180} height={135} unoptimized className="aspect-[4/3] rounded-xl object-cover"/></div>}
-                {cameraError && <p className="mt-3 text-sm font-bold text-red-700">{cameraError}</p>}
+              <div className="grid gap-4 md:col-span-2 md:grid-cols-2">
+                <label className="text-sm font-bold">User ID<input value={username} onChange={e=>setUsername(e.target.value.toLowerCase())} autoComplete="username" pattern="[a-z0-9._-]{3,32}" minLength={3} maxLength={32} required placeholder="3–32 letters or numbers" className="mt-2 w-full rounded-xl border border-[#b9c1b7] px-4 py-3 font-normal"/></label>
+                <label className="text-sm font-bold">Password<input value={password} onChange={e=>setPassword(e.target.value)} type="password" autoComplete="new-password" minLength={10} maxLength={128} required placeholder="At least 10 characters" className="mt-2 w-full rounded-xl border border-[#b9c1b7] px-4 py-3 font-normal"/></label>
               </div>
-              <label className="flex items-start gap-3 text-sm leading-6 md:col-span-2"><input type="checkbox" checked={photoConsent} onChange={e=>setPhotoConsent(e.target.checked)} required className="mt-1 h-4 w-4 accent-[#173d31]"/><span>Only Aadhaar&apos;s last four digits will be saved. I consent to storing this live photo for my resident profile.</span></label>
             </div>
           ) : (
             <>
@@ -194,8 +137,8 @@ export default function LoginPage() {
             </>
           )}
           <button onClick={submit} disabled={submitting} className="mt-6 w-full rounded-xl bg-[#173d31] py-4 font-bold text-white disabled:cursor-not-allowed disabled:opacity-60">{submitting ? (creating ? "Creating account..." : "Signing in...") : (creating ? "Create account and join" : "Login")}</button>
-          <button onClick={()=>{stopCamera();setCreating(value=>!value);setMessage("");}} disabled={submitting} className="mt-4 w-full py-2 text-sm font-bold text-[#173d31]">{creating ? "Back to login" : "New resident? Create an account"}</button>
-          {message && <p role="alert" className="mt-3 rounded-xl bg-red-50 p-3 text-center text-sm font-bold text-red-800">{message}</p>}
+          <button onClick={()=>{setCreating(value=>!value);setMessage("");setAccountCreated(false);}} disabled={submitting} className="mt-4 w-full py-2 text-sm font-bold text-[#173d31]">{creating ? "Back to login" : "New resident? Create an account"}</button>
+          {message && <p role={accountCreated ? "status" : "alert"} className={`mt-3 rounded-xl p-3 text-center text-sm font-bold ${accountCreated ? "bg-green-50 text-green-800" : "bg-red-50 text-red-800"}`}>{message}</p>}
         </div>
       </section>
     </main>
