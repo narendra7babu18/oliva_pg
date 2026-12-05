@@ -6,25 +6,6 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { ArrowLeft, Eye, EyeOff, KeyRound, UserRound } from "lucide-react";
 
-const verhoeffMultiplication = [
-  [0,1,2,3,4,5,6,7,8,9],[1,2,3,4,0,6,7,8,9,5],[2,3,4,0,1,7,8,9,5,6],[3,4,0,1,2,8,9,5,6,7],[4,0,1,2,3,9,5,6,7,8],
-  [5,9,8,7,6,0,4,3,2,1],[6,5,9,8,7,1,0,4,3,2],[7,6,5,9,8,2,1,0,4,3],[8,7,6,5,9,3,2,1,0,4],[9,8,7,6,5,4,3,2,1,0],
-];
-const verhoeffPermutation = [
-  [0,1,2,3,4,5,6,7,8,9],[1,5,7,6,2,8,3,0,9,4],[5,8,0,3,7,9,6,1,4,2],[8,9,1,6,0,4,3,5,2,7],
-  [9,4,5,3,1,2,6,8,7,0],[4,2,8,6,5,7,3,9,0,1],[2,7,9,3,8,0,6,4,1,5],[7,0,4,6,9,1,3,2,5,8],
-];
-
-function isValidAadhaar(value: string) {
-  if (!/^[2-9]\d{11}$/.test(value)) return false;
-  let checksum = 0;
-  for (let index = 0; index < value.length; index += 1) {
-    const digit = Number(value[value.length - index - 1]);
-    checksum = verhoeffMultiplication[checksum][verhoeffPermutation[index % 8][digit]];
-  }
-  return checksum === 0;
-}
-
 function isValidDate(value: string) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
   const date = new Date(`${value}T00:00:00.000Z`);
@@ -53,14 +34,16 @@ export default function LoginPage() {
     if (submitting) return;
     setMessage("");
     setAccountCreated(false);
+    const normalizedPhone = phone.trim();
+    const normalizedEmail = email.trim().toLowerCase();
     if (!username.trim() || !password) {
       setMessage("Enter your user ID and password.");
       return;
     }
     if (creating) {
-      if (!fullName.trim() || !/^\+?[0-9][0-9\s()-]{6,18}[0-9]$/.test(phone.trim())
-        || !email.trim() || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)
-        || !isValidAadhaar(aadhaarNumber)
+      if (!fullName.trim() || !/^\+?[0-9][0-9\s()-]{6,18}[0-9]$/.test(normalizedPhone)
+        || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail)
+        || !/^[2-9]\d{11}$/.test(aadhaarNumber)
         || !roomNumber.trim() || !isValidDate(joiningDate)) {
         setMessage("Check the required details: valid phone and email, Aadhaar, joining date, and room details.");
         return;
@@ -69,7 +52,7 @@ export default function LoginPage() {
     setSubmitting(true);
     try {
       const body = creating
-        ? { username, fullName, phone, email, password, aadhaarLast4: aadhaarNumber.slice(-4), sharing, roomType, roomNumber: roomNumber.trim(), joiningDate }
+        ? { username, fullName, phone: normalizedPhone, email: normalizedEmail, password, aadhaarLast4: aadhaarNumber.slice(-4), sharing, roomType, roomNumber: roomNumber.trim(), joiningDate }
         : { username, password };
       const response = await fetch(creating ? "/api/auth/register" : "/api/auth/login", {
         method: "POST",
