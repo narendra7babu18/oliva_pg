@@ -4,7 +4,8 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { ArrowRight, Building2, ClipboardList, CreditCard, Users } from "lucide-react";
 import ProfileMenu from "@/components/ProfileMenu";
-import OwnerTaskbar from "@/components/OwnerTaskbar";
+import AccountTaskbar from "@/components/AccountTaskbar";
+import AccountBackdrop from "@/components/AccountBackdrop";
 
 type Account = {
   role: "resident" | "supervisor" | "owner";
@@ -42,8 +43,9 @@ export default function OwnerDashboard() {
   ];
 
   return (
-    <main className="min-h-screen bg-[#f4f6f1] px-5 py-9 text-[#111827]">
-      <div className="mx-auto max-w-6xl">
+    <main className="relative isolate min-h-screen bg-[#f4f6f1]/90 px-5 py-9 pb-28 text-[#111827]">
+      <AccountBackdrop />
+      <div className="relative z-10 mx-auto max-w-6xl">
         <header className="rounded-3xl bg-[#173d31] p-7 text-white md:p-10">
           <div className="flex flex-col gap-5 sm:flex-row sm:items-start sm:justify-between">
             <div>
@@ -54,8 +56,6 @@ export default function OwnerDashboard() {
             <ProfileMenu role="owner" />
           </div>
         </header>
-
-        <OwnerTaskbar />
 
         {error && <p role="alert" className="mt-5 rounded-xl bg-red-50 p-4 font-bold text-red-800">{error}</p>}
 
@@ -83,6 +83,7 @@ export default function OwnerDashboard() {
         </section>
 
       </div>
+      <AccountTaskbar role="owner" />
     </main>
   );
 }

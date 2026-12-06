@@ -3,6 +3,8 @@ import { Suspense, useState } from "react";
 import Link from "next/link";
 import { ArrowLeft, Send } from "lucide-react";
 import { useSearchParams } from "next/navigation";
+import AccountTaskbar from "@/components/AccountTaskbar";
+import AccountBackdrop from "@/components/AccountBackdrop";
 
 const categories = ["Room Cleaning", "Water Problem", "Wi-Fi Problem", "Electricity Problem", "AC Problem", "Lift Problem", "Maintenance"] as const;
 type ComplaintCategory = typeof categories[number];
@@ -49,8 +51,9 @@ function ComplaintForm() {
     }
   }
   return (
-    <main className="min-h-screen bg-[#f4f6f1] px-5 py-8 text-[#111827]">
-      <div className="mx-auto max-w-2xl"><Link href="/dashboard" className="flex items-center gap-2 text-sm font-bold text-[#173d31]"><ArrowLeft size={17}/>Back to dashboard</Link>
+    <main className="relative isolate min-h-screen bg-[#f4f6f1]/90 px-5 py-8 pb-28 text-[#111827]">
+      <AccountBackdrop />
+      <div className="relative z-10 mx-auto max-w-2xl"><Link href="/dashboard" className="flex items-center gap-2 text-sm font-bold text-[#173d31]"><ArrowLeft size={17}/>Back to dashboard</Link>
       <div className="mt-8 rounded-[28px] bg-white p-7 shadow-xl md:p-10"><p className="text-sm font-bold uppercase tracking-[0.18em] text-[#8a6829]">Resident support</p><h1 className="mt-2 text-3xl font-bold">Raise other complaint</h1>
       <label htmlFor="complaint-category" className="mt-7 block text-sm font-bold">Problem category</label><select id="complaint-category" value={category} onChange={e=>{const selected=categories.find(value=>value===e.target.value);if(selected)setCategory(selected);}} className="mt-2 w-full rounded-xl border border-[#aeb7ac] px-4 py-3.5 font-bold">{categories.map(value=><option key={value}>{value}</option>)}</select>
       <label htmlFor="complaint-description" className="mt-5 block text-sm font-bold">Description</label><textarea id="complaint-description" value={description} onChange={e=>{setDescription(e.target.value);setError("");}} rows={5} maxLength={2000} required aria-invalid={Boolean(error)} aria-describedby={error?"complaint-error":undefined} className="mt-2 w-full rounded-xl border border-[#aeb7ac] px-4 py-3.5" placeholder="Describe the issue clearly"/>
@@ -58,6 +61,7 @@ function ComplaintForm() {
       {error&&<p id="complaint-error" role="alert" className="mt-4 rounded-xl bg-red-50 p-4 text-center font-bold text-red-800">{error}</p>}
       {message&&<p role="status" className="mt-4 rounded-xl bg-[#edf3e8] p-4 text-center font-bold text-[#173d31]">{message}</p>}
       </div></div>
+      <AccountTaskbar role="resident" active="services" />
     </main>
   );
 }

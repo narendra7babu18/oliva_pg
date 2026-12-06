@@ -1,9 +1,10 @@
 "use client";
 
-import Link from "next/link";
-import { useCallback, useEffect, useState } from "react";
-import { ArrowRight, ClipboardList, Settings, Users } from "lucide-react";
+import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
+import { ClipboardList } from "lucide-react";
 import ProfileMenu from "@/components/ProfileMenu";
+import AccountTaskbar from "@/components/AccountTaskbar";
+import AccountBackdrop from "@/components/AccountBackdrop";
 
 type AssignedWork = {
   "Complaint ID": string;
@@ -13,10 +14,34 @@ type AssignedWork = {
   Status: string;
 };
 
+type SupervisorSection = "home" | "work" | "requests";
+
+function getSupervisorSection(): SupervisorSection {
+  const section = new URLSearchParams(window.location.search).get("section");
+  return section === "home" || section === "work" || section === "requests" ? section : "home";
+}
+
+function getServerSupervisorSection(): SupervisorSection {
+  return "home";
+}
+
+function subscribeToSupervisorSection(onChange: () => void) {
+  window.addEventListener("popstate", onChange);
+  return () => window.removeEventListener("popstate", onChange);
+}
+
 export default function SupervisorDashboard() {
   const [work, setWork] = useState<AssignedWork[]>([]);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState("");
+  const requestedSection = useSyncExternalStore(subscribeToSupervisorSection, getSupervisorSection, getServerSupervisorSection);
+  const [sectionOverride, setSectionOverride] = useState<SupervisorSection | null>(null);
+  const selectedSection = sectionOverride ?? requestedSection;
+  const [requestItem, setRequestItem] = useState("");
+  const [requestDetails, setRequestDetails] = useState("");
+  const [requestError, setRequestError] = useState("");
+  const [requestMessage, setRequestMessage] = useState("");
+  const [savingRequest, setSavingRequest] = useState(false);
 
   const loadWork = useCallback(async () => {
     const response = await fetch("/api/owner/users", { cache: "no-store" });
@@ -59,9 +84,33 @@ export default function SupervisorDashboard() {
     }
   }
 
+  async function submitRequest(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setRequestError("");
+    setRequestMessage("");
+    setSavingRequest(true);
+    try {
+      const response = await fetch("/api/supervisor/requests", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ item: requestItem, details: requestDetails }),
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || "Could not submit the request.");
+      setRequestMessage("Your request has been sent to the owner.");
+      setRequestItem("");
+      setRequestDetails("");
+    } catch (reason) {
+      setRequestError(reason instanceof Error ? reason.message : "Could not submit the request.");
+    } finally {
+      setSavingRequest(false);
+    }
+  }
+
   return (
-    <main className="min-h-screen bg-[#f4f6f1] px-5 py-9 text-[#111827]">
-      <div className="mx-auto max-w-6xl">
+    <main className="relative isolate min-h-screen bg-[#f4f6f1]/90 px-5 py-9 pb-28 text-[#111827]">
+      <AccountBackdrop />
+      <div className="relative z-10 mx-auto max-w-6xl">
         <header className="rounded-3xl bg-[#173d31] p-7 text-white md:p-10">
           <div className="flex flex-col gap-5 sm:flex-row sm:items-start sm:justify-between">
             <div>
@@ -73,23 +122,19 @@ export default function SupervisorDashboard() {
           </div>
         </header>
 
-        <section className="mt-8">
-          <h2 className="text-xl font-bold">Available actions</h2>
-          <div className="mt-4 grid gap-4 sm:grid-cols-2">
-            <Link href="/owner/users" className="group flex items-center justify-between rounded-2xl bg-white p-6 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md">
-              <span className="flex items-center gap-4"><Users className="text-[#315945]" /><span><strong className="block">Account directory</strong><span className="mt-1 block text-sm text-[#667168]">Search resident and supervisor accounts</span></span></span>
-              <ArrowRight className="text-[#667168] transition group-hover:translate-x-1" />
-            </Link>
-            <Link href="/account" className="group flex items-center justify-between rounded-2xl bg-white p-6 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md">
-              <span className="flex items-center gap-4"><Settings className="text-[#315945]" /><span><strong className="block">My account</strong><span className="mt-1 block text-sm text-[#667168]">Change your login ID, name, or password</span></span></span>
-              <ArrowRight className="text-[#667168] transition group-hover:translate-x-1" />
-            </Link>
-          </div>
-        </section>
+        {error && <p role="alert" className="mt-5 rounded-xl bg-red-50 p-4 font-bold text-red-800">{error}</p>}
 
-        <section className="mt-8 rounded-2xl bg-white p-6 shadow-sm">
+        {selectedSection === "home" && <section className="mt-8">
+          <h2 className="text-xl font-bold">Overview</h2>
+          <div className="mt-4 grid gap-4 sm:grid-cols-3">
+            <article className="rounded-2xl bg-white p-6 shadow-sm"><p className="text-sm font-medium text-[#667168]">Assigned work</p><p className="mt-2 text-3xl font-bold text-[#173d31]">{work.length}</p></article>
+            <article className="rounded-2xl bg-white p-6 shadow-sm"><p className="text-sm font-medium text-[#667168]">In progress</p><p className="mt-2 text-3xl font-bold text-[#173d31]">{work.filter(item => !["Completed - Pending Owner", "Closed"].includes(item.Status)).length}</p></article>
+            <article className="rounded-2xl bg-white p-6 shadow-sm"><p className="text-sm font-medium text-[#667168]">Sent to owner</p><p className="mt-2 text-3xl font-bold text-[#173d31]">{work.filter(item => item.Status === "Completed - Pending Owner").length}</p></article>
+          </div>
+        </section>}
+
+        {selectedSection === "work" && <section id="assigned-work" className="mt-8 scroll-mt-6 rounded-2xl bg-white p-6 shadow-sm">
           <div className="flex items-center gap-3"><ClipboardList className="text-[#315945]" /><div><h2 className="text-xl font-bold">Assigned work</h2><p className="mt-1 text-sm text-[#667168]">Completed work is sent to the owner for final closure.</p></div></div>
-          {error && <p role="alert" className="mt-4 rounded-xl bg-red-50 p-4 font-bold text-red-800">{error}</p>}
           {!error && work.length === 0 && <p className="mt-5 rounded-xl bg-[#f4f6f1] p-5 text-sm text-[#667168]">No work has been assigned to your account.</p>}
           {work.length > 0 && <div className="mt-5 space-y-3">
             {work.map(item => (
@@ -109,8 +154,31 @@ export default function SupervisorDashboard() {
               </article>
             ))}
           </div>}
-        </section>
+        </section>}
+
+        {selectedSection === "requests" && <section className="mt-8 rounded-2xl bg-white p-6 shadow-sm">
+          <h2 className="text-xl font-bold">Send a request to the owner</h2>
+          <p className="mt-2 text-sm text-[#667168]">Use this section to request supplies, maintenance, or other supervisor support.</p>
+          <form onSubmit={submitRequest} className="mt-5 space-y-4">
+            <label className="block text-sm font-bold">Request item
+              <input value={requestItem} onChange={event => setRequestItem(event.target.value)} required maxLength={100} className="mt-2 w-full rounded-xl border border-[#b9c1b7] px-4 py-3 font-normal" />
+            </label>
+            <label className="block text-sm font-bold">Details
+              <textarea value={requestDetails} onChange={event => setRequestDetails(event.target.value)} required maxLength={1000} rows={4} className="mt-2 w-full rounded-xl border border-[#b9c1b7] px-4 py-3 font-normal" />
+            </label>
+            <button type="submit" disabled={savingRequest} className="rounded-xl bg-[#173d31] px-5 py-3 font-bold text-white disabled:opacity-50">{savingRequest ? "Sending..." : "Send request"}</button>
+          </form>
+          {requestError && <p role="alert" className="mt-4 rounded-xl bg-red-50 p-4 font-bold text-red-800">{requestError}</p>}
+          {requestMessage && <p role="status" className="mt-4 rounded-xl bg-[#edf3e8] p-4 font-bold text-[#173d31]">{requestMessage}</p>}
+        </section>}
       </div>
+      <AccountTaskbar
+        role="supervisor"
+        active={selectedSection}
+        onSelectSection={section => {
+          if (section === "home" || section === "work" || section === "requests") setSectionOverride(section);
+        }}
+      />
     </main>
   );
 }

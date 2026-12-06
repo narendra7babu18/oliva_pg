@@ -3,7 +3,8 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { ArrowLeft, Eye, EyeOff } from "lucide-react";
-import OwnerTaskbar from "@/components/OwnerTaskbar";
+import AccountTaskbar from "@/components/AccountTaskbar";
+import AccountBackdrop from "@/components/AccountBackdrop";
 
 type Role = "resident" | "supervisor" | "owner";
 
@@ -26,9 +27,9 @@ export default function ManageUsersPage() {
     if(response.ok)setValues(current=>({...current,fullName:"",username:"",password:""}));
   }
   return (
-    <main className="min-h-screen bg-[#f4f6f1] px-5 py-10 text-[#111827]">
-      <div className="mx-auto max-w-6xl">
-        {actorRole === "owner" && <OwnerTaskbar />}
+    <main className="relative isolate min-h-screen bg-[#f4f6f1]/90 px-5 py-10 pb-28 text-[#111827]">
+      <AccountBackdrop />
+      <div className="relative z-10 mx-auto max-w-6xl">
         <div className="mx-auto max-w-2xl">
           <Link href="/dashboard" className="flex items-center gap-2 text-sm font-bold text-[#173d31]"><ArrowLeft size={17}/>Back to dashboard</Link>
           <section className="mt-7 rounded-3xl bg-white p-8 shadow-xl">
@@ -45,6 +46,7 @@ export default function ManageUsersPage() {
           </section>
         </div>
       </div>
+      {actorRole === "owner" && <AccountTaskbar role="owner" />}
     </main>
   );
 }

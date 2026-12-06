@@ -3,6 +3,8 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { ArrowLeft, MessageSquare } from "lucide-react";
+import AccountTaskbar from "@/components/AccountTaskbar";
+import AccountBackdrop from "@/components/AccountBackdrop";
 
 type Complaint = {
   id: string;
@@ -38,8 +40,9 @@ export default function MyComplaintsPage() {
   }, []);
 
   return (
-    <main className="min-h-screen bg-[#f4f6f1] px-5 py-8 text-[#111827]">
-      <div className="mx-auto max-w-3xl">
+    <main className="relative isolate min-h-screen bg-[#f4f6f1]/90 px-5 py-8 pb-28 text-[#111827]">
+      <AccountBackdrop />
+      <div className="relative z-10 mx-auto max-w-3xl">
         <Link href="/dashboard" className="flex items-center gap-2 text-sm font-bold text-[#173d31]">
           <ArrowLeft size={17} />Back to dashboard
         </Link>
@@ -78,6 +81,7 @@ export default function MyComplaintsPage() {
           )}
         </section>
       </div>
+      <AccountTaskbar role="resident" active="services" />
     </main>
   );
 }

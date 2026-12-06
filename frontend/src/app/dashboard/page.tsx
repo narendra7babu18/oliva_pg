@@ -2,8 +2,10 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
-import { Bell, BedDouble, IndianRupee, Wrench, Sparkles, Droplets, Wifi, Zap, Home, User, CreditCard, Grid2X2, MoreVertical, Bot, Send, X, Settings, Users } from "lucide-react";
+import { Bell, BedDouble, IndianRupee, Wrench, Sparkles, Droplets, Wifi, Zap, User, Grid2X2, MoreVertical, Bot, Send, X, Settings, Users } from "lucide-react";
 import LogoutButton from "@/components/LogoutButton";
+import AccountTaskbar from "@/components/AccountTaskbar";
+import AccountBackdrop from "@/components/AccountBackdrop";
 import { getIndiaDateInputValue, getServerIndiaDateInputValue, subscribeToIndiaDateChanges } from "@/lib/date-validation";
 
 const services = [
@@ -36,9 +38,27 @@ type PaymentRecord = {
   recordedAt: string;
 };
 
+type ResidentSection = "home" | "room" | "payments" | "services";
+
+function getResidentSection(): ResidentSection {
+  const section = new URLSearchParams(window.location.search).get("section");
+  return section === "home" || section === "room" || section === "payments" || section === "services" ? section : "home";
+}
+
+function getServerResidentSection(): ResidentSection {
+  return "home";
+}
+
+function subscribeToResidentSection(onChange: () => void) {
+  window.addEventListener("popstate", onChange);
+  return () => window.removeEventListener("popstate", onChange);
+}
+
 export default function Dashboard() {
   const [menuOpen,setMenuOpen]=useState(false);
-  const [selectedSection,setSelectedSection]=useState<"home"|"room"|"payments"|"services">("home");
+  const requestedSection=useSyncExternalStore(subscribeToResidentSection,getResidentSection,getServerResidentSection);
+  const [sectionOverride,setSectionOverride]=useState<ResidentSection|null>(null);
+  const selectedSection=sectionOverride??requestedSection;
   const optionsRef=useRef<HTMLDivElement>(null);
   const [aiOpen,setAiOpen]=useState(false);
   const [noticesOpen,setNoticesOpen]=useState(false);
@@ -135,7 +155,7 @@ export default function Dashboard() {
   const monthAlreadyPaid=paymentHistory.some(payment=>payment.month===billingMonth&&payment.status.toLowerCase()==="paid");
 
   function selectSection(section:"home"|"room"|"payments"|"services"){
-    setSelectedSection(section);
+    setSectionOverride(section);
     setAiOpen(false);
     setNoticesOpen(false);
     setPaymentInfoOpen(false);
@@ -173,7 +193,9 @@ export default function Dashboard() {
   }
 
   return (
-    <main id="home" className="min-h-screen bg-[#f4f6f1] pb-24">
+    <main id="home" className="relative isolate min-h-screen bg-[#f4f6f1]/90 pb-28">
+      <AccountBackdrop/>
+      <div className="relative z-10">
       <header className="bg-[#173d31] px-5 pb-24 pt-6 text-white lg:px-10">
         <div className="mx-auto flex max-w-6xl items-center justify-between">
           <div className="rounded-xl bg-black px-2 py-1"><Image src="/oliva-logo-v3.png" alt="Oliva Mens and Colive" width={180} height={120} priority className="h-24 w-36 object-contain" /></div>
@@ -268,14 +290,14 @@ export default function Dashboard() {
         <div className="flex items-center justify-between bg-[#173d31] px-5 py-4 text-white"><div><p className="font-bold">Payment information</p><p className="text-xs text-white/70">Please confirm before paying</p></div><button onClick={()=>setPaymentInfoOpen(false)} aria-label="Close payment information"><X size={20}/></button></div>
         <div className="p-5 text-sm leading-6 text-[#4b5563]"><p>Use Pay Rent in your dashboard to open your UPI app with the monthly rent amount. Verify the recipient before paying; management must confirm payment before it is recorded.</p><a className="mt-4 inline-block font-bold text-[#173d31] underline" href="tel:+917799478510">Call 7799478510</a></div>
       </aside>}
-      <nav className="fixed inset-x-0 bottom-0 z-40 border-t border-[#173d31]/10 bg-white/95 px-4 py-3 backdrop-blur lg:hidden">
-        <div className="grid grid-cols-4 text-center text-[10px] font-bold text-[#748076]">
-          <button type="button" onClick={()=>selectSection("home")} className={selectedSection==="home"?"text-[#173d31]":"text-[#748076]"}><Home className="mx-auto mb-1" size={20}/>Home</button>
-          <button type="button" onClick={()=>selectSection("room")} className={selectedSection==="room"?"text-[#173d31]":"text-[#748076]"}><BedDouble className="mx-auto mb-1" size={20}/>My Room</button>
-          <button type="button" onClick={()=>selectSection("payments")} className={selectedSection==="payments"?"text-[#173d31]":"text-[#748076]"}><CreditCard className="mx-auto mb-1" size={20}/>Payments</button>
-          <button type="button" onClick={()=>selectSection("services")} className={selectedSection==="services"?"text-[#173d31]":"text-[#748076]"}><Grid2X2 className="mx-auto mb-1" size={20}/>Services</button>
-        </div>
-      </nav>
+      </div>
+      <AccountTaskbar
+        role="resident"
+        active={selectedSection}
+        onSelectSection={section=>{
+          if(section==="home"||section==="room"||section==="payments"||section==="services")selectSection(section);
+        }}
+      />
     </main>
   );
 }

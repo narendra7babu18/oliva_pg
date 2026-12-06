@@ -4,7 +4,8 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { ArrowLeft, Eye, EyeOff } from "lucide-react";
 import LogoutButton from "@/components/LogoutButton";
-import OwnerTaskbar from "@/components/OwnerTaskbar";
+import AccountTaskbar, { type AccountRole } from "@/components/AccountTaskbar";
+import AccountBackdrop from "@/components/AccountBackdrop";
 
 export default function AccountPage() {
   const [username, setUsername] = useState("");
@@ -19,6 +20,7 @@ export default function AccountPage() {
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const taskbarRole: AccountRole | null = role === "owner" || role === "resident" || role === "supervisor" ? role : null;
 
   useEffect(() => {
     fetch("/api/account", { cache: "no-store" })
@@ -81,9 +83,9 @@ export default function AccountPage() {
   }
 
   return (
-    <main className="min-h-screen bg-[#f4f6f1] px-5 py-9 text-[#111827]">
-      <div className="mx-auto max-w-6xl">
-        {role === "owner" && <OwnerTaskbar active="profile" />}
+    <main className="relative isolate min-h-screen bg-[#f4f6f1]/90 px-5 py-9 pb-28 text-[#111827]">
+      <AccountBackdrop />
+      <div className="relative z-10 mx-auto max-w-6xl">
         <section className="mx-auto max-w-xl rounded-3xl bg-white p-6 shadow-xl md:p-8">
           <Link href={role === "owner" ? "/owner" : role === "supervisor" ? "/supervisor" : "/dashboard"} className="flex items-center gap-2 text-sm font-bold text-[#173d31]"><ArrowLeft size={17} />Back to dashboard</Link>
           <h1 className="mt-7 text-3xl font-bold">My account</h1>
@@ -121,6 +123,7 @@ export default function AccountPage() {
           {message && <p role="status" className="mt-4 rounded-xl bg-[#edf3e8] p-3 text-sm font-bold text-[#173d31]">{message}</p>}
         </section>
       </div>
+      {taskbarRole && <AccountTaskbar role={taskbarRole} active="profile" />}
     </main>
   );
 }
