@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Users } from "lucide-react";
+import { Search, Users } from "lucide-react";
 import ProfileMenu from "@/components/ProfileMenu";
 import AccountTaskbar from "@/components/AccountTaskbar";
 import AccountBackdrop from "@/components/AccountBackdrop";
@@ -30,6 +30,7 @@ function formatAccountDate(value: string) {
 export default function OwnerDashboard() {
   const [accounts, setAccounts] = useState<Account[] | null>(null);
   const [error, setError] = useState("");
+  const [residentSearch, setResidentSearch] = useState("");
 
   useEffect(() => {
     fetch("/api/owner/users", { cache: "no-store" })
@@ -43,6 +44,10 @@ export default function OwnerDashboard() {
 
   const activeCount = (role: Account["role"]) => accounts?.filter(account => account.role === role && account.status === "active").length ?? 0;
   const residents = accounts?.filter(account => account.role === "resident") ?? [];
+  const normalizedResidentSearch = residentSearch.trim().toLowerCase();
+  const filteredResidents = residents.filter(resident =>
+    `${resident.fullName} ${resident.username}`.toLowerCase().includes(normalizedResidentSearch),
+  );
   const metrics = [
     { label: "Active residents", value: activeCount("resident") },
     { label: "Active supervisors", value: activeCount("supervisor") },
@@ -83,11 +88,25 @@ export default function OwnerDashboard() {
             </div>
           </div>
 
+          {residents.length > 0 && (
+            <label className="mt-5 flex max-w-xl items-center gap-3 rounded-xl border border-[#b9c1b7] px-4">
+              <Search size={18} className="shrink-0 text-[#667168]" />
+              <input
+                value={residentSearch}
+                onChange={event => setResidentSearch(event.target.value)}
+                className="w-full py-3 outline-none"
+                placeholder="Search residents by name"
+                aria-label="Search residents by name"
+              />
+            </label>
+          )}
+
           {accounts === null && !error && <p className="mt-6 text-sm text-[#667168]">Loading resident details...</p>}
           {accounts !== null && residents.length === 0 && <p className="mt-6 rounded-xl bg-[#f4f6f1] p-5 text-sm text-[#667168]">No resident accounts are available.</p>}
-          {residents.length > 0 && (
+          {residents.length > 0 && filteredResidents.length === 0 && <p className="mt-6 rounded-xl bg-[#f4f6f1] p-5 text-sm text-[#667168]">No residents match your search.</p>}
+          {filteredResidents.length > 0 && (
             <div className="mt-6 grid gap-4 md:grid-cols-2">
-              {residents.map(resident => (
+              {filteredResidents.map(resident => (
                 <article key={resident.userId} className="rounded-2xl border border-[#e7ebe4] bg-[#fbfcfa] p-5">
                   <div className="flex items-start justify-between gap-3">
                     <div className="min-w-0">
