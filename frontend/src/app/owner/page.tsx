@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Search, Users } from "lucide-react";
+import { ChevronDown, Search, Users } from "lucide-react";
 import ProfileMenu from "@/components/ProfileMenu";
 import AccountTaskbar from "@/components/AccountTaskbar";
 import AccountBackdrop from "@/components/AccountBackdrop";
@@ -31,6 +31,7 @@ export default function OwnerDashboard() {
   const [accounts, setAccounts] = useState<Account[] | null>(null);
   const [error, setError] = useState("");
   const [residentSearch, setResidentSearch] = useState("");
+  const [selectedResidentId, setSelectedResidentId] = useState<string | null>(null);
 
   useEffect(() => {
     fetch("/api/owner/users", { cache: "no-store" })
@@ -93,7 +94,10 @@ export default function OwnerDashboard() {
               <Search size={18} className="shrink-0 text-[#667168]" />
               <input
                 value={residentSearch}
-                onChange={event => setResidentSearch(event.target.value)}
+                onChange={event => {
+                  setResidentSearch(event.target.value);
+                  setSelectedResidentId(null);
+                }}
                 className="w-full py-3 outline-none"
                 placeholder="Search residents by name"
                 aria-label="Search residents by name"
@@ -108,22 +112,35 @@ export default function OwnerDashboard() {
             <div className="mt-6 grid gap-4 md:grid-cols-2">
               {filteredResidents.map(resident => (
                 <article key={resident.userId} className="rounded-2xl border border-[#e7ebe4] bg-[#fbfcfa] p-5">
-                  <div className="flex items-start justify-between gap-3">
-                    <div className="min-w-0">
-                      <h3 className="truncate text-lg font-bold">{resident.fullName}</h3>
-                      <p className="mt-1 text-sm text-[#667168]">{resident.username}{resident.phone ? ` · ${resident.phone}` : ""}</p>
+                  <button
+                    type="button"
+                    onClick={() => setSelectedResidentId(selectedResidentId === resident.userId ? null : resident.userId)}
+                    className="flex w-full items-center justify-between gap-3 text-left"
+                    aria-expanded={selectedResidentId === resident.userId}
+                    aria-controls={`resident-details-${resident.userId}`}
+                  >
+                    <span className="truncate text-lg font-bold">{resident.fullName}</span>
+                    <ChevronDown size={20} className={`shrink-0 text-[#667168] transition-transform ${selectedResidentId === resident.userId ? "rotate-180" : ""}`} />
+                  </button>
+                  {selectedResidentId === resident.userId && (
+                    <div id={`resident-details-${resident.userId}`} className="mt-4 border-t border-[#e7ebe4] pt-4">
+                      <div className="flex items-start justify-between gap-3">
+                        <div>
+                          <p className="text-sm text-[#667168]">{resident.username}{resident.phone ? ` · ${resident.phone}` : ""}</p>
+                          <p className={`mt-2 inline-flex rounded-full px-3 py-1 text-xs font-bold ${resident.status === "active" ? "bg-[#e6f2e7] text-[#27613b]" : resident.status === "hold" ? "bg-amber-100 text-amber-800" : "bg-gray-100 text-gray-700"}`}>
+                            {resident.status === "hold" ? "On hold" : resident.status}
+                          </p>
+                        </div>
+                      </div>
+                      <dl className="mt-4 grid grid-cols-2 gap-3 text-sm">
+                        <div><dt className="text-xs text-[#748076]">Room</dt><dd className="mt-1 font-semibold">{resident.roomNumber || "Not assigned"}</dd></div>
+                        <div><dt className="text-xs text-[#748076]">Joining date</dt><dd className="mt-1 font-semibold">{formatAccountDate(resident.joiningDate)}</dd></div>
+                        <div><dt className="text-xs text-[#748076]">Joining status</dt><dd className="mt-1 font-semibold">{resident.joiningStatus || "—"}</dd></div>
+                        <div><dt className="text-xs text-[#748076]">Payment</dt><dd className="mt-1 font-semibold">{resident.paymentStatus || "—"}</dd></div>
+                        {resident.aadhaarLast4 && <div><dt className="text-xs text-[#748076]">Aadhaar</dt><dd className="mt-1 font-mono font-semibold">•••• {resident.aadhaarLast4}</dd></div>}
+                      </dl>
                     </div>
-                    <span className={`shrink-0 rounded-full px-3 py-1 text-xs font-bold ${resident.status === "active" ? "bg-[#e6f2e7] text-[#27613b]" : resident.status === "hold" ? "bg-amber-100 text-amber-800" : "bg-gray-100 text-gray-700"}`}>
-                      {resident.status === "hold" ? "On hold" : resident.status}
-                    </span>
-                  </div>
-                  <dl className="mt-4 grid grid-cols-2 gap-3 border-t border-[#e7ebe4] pt-4 text-sm">
-                    <div><dt className="text-xs text-[#748076]">Room</dt><dd className="mt-1 font-semibold">{resident.roomNumber || "Not assigned"}</dd></div>
-                    <div><dt className="text-xs text-[#748076]">Joining date</dt><dd className="mt-1 font-semibold">{formatAccountDate(resident.joiningDate)}</dd></div>
-                    <div><dt className="text-xs text-[#748076]">Joining status</dt><dd className="mt-1 font-semibold">{resident.joiningStatus || "—"}</dd></div>
-                    <div><dt className="text-xs text-[#748076]">Payment</dt><dd className="mt-1 font-semibold">{resident.paymentStatus || "—"}</dd></div>
-                    {resident.aadhaarLast4 && <div><dt className="text-xs text-[#748076]">Aadhaar</dt><dd className="mt-1 font-mono font-semibold">•••• {resident.aadhaarLast4}</dd></div>}
-                  </dl>
+                  )}
                 </article>
               ))}
             </div>
