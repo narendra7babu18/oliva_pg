@@ -2,6 +2,20 @@ import fs from "node:fs";
 import path from "node:path";
 import * as XLSX from "xlsx";
 
+const residentDataSheets = ["Registrations", "Payments", "Complaints"];
+
+export type ExcelResidentDeletionBackup = {
+  filePath: string;
+  contents: Buffer;
+};
+
+export class ExcelResidentDeletionError extends Error {
+  constructor(message: string, readonly restoreFailed: boolean) {
+    super(message);
+    this.name = "ExcelResidentDeletionError";
+  }
+}
+
 export function appendExcel(sheetName: string, record: Record<string, unknown>) {
   const dataDirectory = path.join(process.cwd(), "data");
   fs.mkdirSync(dataDirectory, { recursive: true });
@@ -56,4 +70,48 @@ export function updateExcel(
     fs.writeFileSync(filePath, XLSX.write(workbook, { bookType: "xlsx", type: "buffer" }));
   }
   return updated;
+}
+
+export function deleteExcelResidentRecords(residentId: string): {
+  backup: ExcelResidentDeletionBackup | null;
+  deletedBySheet: Record<string, number>;
+} {
+  const filePath = path.join(process.cwd(), "data", "oliva-pgms.xlsx");
+  const deletedBySheet: Record<string, number> = {
+    Registrations: 0,
+    Payments: 0,
+    Complaints: 0,
+  };
+  if (!fs.existsSync(filePath)) return { backup: null, deletedBySheet };
+
+  const contents = fs.readFileSync(filePath);
+  const workbook = XLSX.read(contents, { type: "buffer" });
+  let totalDeleted = 0;
+  for (const sheet of residentDataSheets) {
+    const worksheet = workbook.Sheets[sheet];
+    if (!worksheet) continue;
+    const records = XLSX.utils.sheet_to_json<Record<string, unknown>>(worksheet);
+    const remaining = records.filter(record => String(record["Resident ID"] ?? "") !== residentId);
+    deletedBySheet[sheet] = records.length - remaining.length;
+    totalDeleted += deletedBySheet[sheet];
+    if (deletedBySheet[sheet] > 0) workbook.Sheets[sheet] = XLSX.utils.json_to_sheet(remaining);
+  }
+
+  if (totalDeleted === 0) return { backup: null, deletedBySheet };
+  try {
+    fs.writeFileSync(filePath, XLSX.write(workbook, { bookType: "xlsx", type: "buffer" }));
+  } catch (error) {
+    try {
+      fs.writeFileSync(filePath, contents);
+    } catch (restoreError) {
+      console.error("Could not restore workbook after resident record deletion failed:", restoreError);
+      throw new ExcelResidentDeletionError("Workbook update and rollback both failed.", true);
+    }
+    throw error;
+  }
+  return { backup: { filePath, contents }, deletedBySheet };
+}
+
+export function restoreExcelResidentDeletion(backup: ExcelResidentDeletionBackup) {
+  fs.writeFileSync(backup.filePath, backup.contents);
 }

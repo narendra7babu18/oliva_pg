@@ -1,10 +1,18 @@
 import crypto from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
+import type { PoolClient } from "pg";
 import * as XLSX from "xlsx";
 import { getActiveSessionUser } from "@/lib/authorization";
 import { getDatabaseErrorMessage, getPool } from "@/lib/database";
 import { getPaymentMonth } from "@/lib/payment-history";
-import { appendExcel, readExcel, updateExcel } from "@/lib/excel";
+import {
+  appendExcel,
+  ExcelResidentDeletionError,
+  deleteExcelResidentRecords,
+  readExcel,
+  restoreExcelResidentDeletion,
+  updateExcel,
+} from "@/lib/excel";
 
 export async function GET(request: NextRequest) {
   const token = request.cookies.get("oliva_session")?.value;
@@ -313,5 +321,146 @@ export async function POST(request: NextRequest) {
   } catch (error) {
     console.error("Owner payment creation failed:", error);
     return NextResponse.json({ error: getDatabaseErrorMessage(error) }, { status: 503 });
+  }
+}
+
+export async function DELETE(request: NextRequest) {
+  const token = request.cookies.get("oliva_session")?.value;
+  let owner;
+  try {
+    owner = await getActiveSessionUser(token);
+  } catch (error) {
+    console.error("Resident deletion authorization failed:", error);
+    return NextResponse.json({ error: getDatabaseErrorMessage(error) }, { status: 503 });
+  }
+  if (owner?.role !== "owner") {
+    return NextResponse.json({ error: "Owner access is required to permanently delete residents." }, { status: 403 });
+  }
+
+  let body: unknown;
+  try {
+    body = await request.json();
+  } catch {
+    return NextResponse.json({ error: "Submit a valid resident account ID." }, { status: 400 });
+  }
+  if (!body || typeof body !== "object" || Array.isArray(body)) {
+    return NextResponse.json({ error: "Submit a valid resident account ID." }, { status: 400 });
+  }
+  const values = body as { userId?: unknown };
+  const residentId = typeof values.userId === "string" ? values.userId : "";
+  if (!/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(residentId)) {
+    return NextResponse.json({ error: "Submit a valid resident account ID." }, { status: 400 });
+  }
+
+  let client: PoolClient | undefined;
+  let transactionStarted = false;
+  let workbookBackup: ReturnType<typeof deleteExcelResidentRecords>["backup"] = null;
+  let rollbackFailed = false;
+  let workbookRestoreFailed = false;
+  try {
+    client = await getPool().connect();
+    await client.query("BEGIN");
+    transactionStarted = true;
+
+    const resident = await client.query(
+      `SELECT u.id
+       FROM users u JOIN roles r ON r.id = u.role_id
+       WHERE u.id = $1 AND r.name = 'resident'
+       FOR UPDATE OF u`,
+      [residentId],
+    );
+    if (resident.rowCount !== 1) {
+      await client.query("ROLLBACK");
+      transactionStarted = false;
+      return NextResponse.json({ error: "Resident account was not found." }, { status: 404 });
+    }
+
+    const workbookDeletion = deleteExcelResidentRecords(residentId);
+    workbookBackup = workbookDeletion.backup;
+
+    await client.query(
+      `UPDATE beds b SET available = TRUE
+       WHERE b.id IN (
+         SELECT ja.bed_id FROM joining_applications ja
+         WHERE ja.resident_id = $1 AND ja.bed_id IS NOT NULL
+       )
+       AND NOT EXISTS (
+         SELECT 1 FROM joining_applications other
+         WHERE other.bed_id = b.id AND other.resident_id <> $1
+       )`,
+      [residentId],
+    );
+    const joiningApplications = await client.query(
+      "DELETE FROM joining_applications WHERE resident_id = $1",
+      [residentId],
+    );
+    const complaints = await client.query(
+      "DELETE FROM complaints WHERE resident_id = $1",
+      [residentId],
+    );
+    const payments = await client.query(
+      "DELETE FROM payments WHERE resident_id = $1",
+      [residentId],
+    );
+    await client.query(
+      "UPDATE payments SET verified_by = NULL WHERE verified_by = $1",
+      [residentId],
+    );
+    await client.query(
+      "DELETE FROM audit_logs WHERE actor_id = $1 OR (entity_type = 'user' AND entity_id = $1)",
+      [residentId],
+    );
+    await client.query("DELETE FROM account_recovery_codes WHERE user_id = $1", [residentId]);
+    await client.query("DELETE FROM resident_profiles WHERE user_id = $1", [residentId]);
+    const deletedUser = await client.query(
+      `DELETE FROM users u USING roles r
+       WHERE u.id = $1 AND u.role_id = r.id AND r.name = 'resident'
+       RETURNING u.id`,
+      [residentId],
+    );
+    if (deletedUser.rowCount !== 1) {
+      throw new Error("Resident account could not be deleted.");
+    }
+
+    await client.query("COMMIT");
+    transactionStarted = false;
+    return NextResponse.json({
+      ok: true,
+      deleted: {
+        joiningApplications: joiningApplications.rowCount ?? 0,
+        complaints: complaints.rowCount ?? 0,
+        payments: payments.rowCount ?? 0,
+        workbook: workbookDeletion.deletedBySheet,
+      },
+    });
+  } catch (error) {
+    console.error("Permanent resident deletion failed:", error);
+    if (error instanceof ExcelResidentDeletionError && error.restoreFailed) {
+      workbookRestoreFailed = true;
+    }
+    if (transactionStarted && client) {
+      try {
+        await client.query("ROLLBACK");
+      } catch (rollbackError) {
+        rollbackFailed = true;
+        console.error("Resident deletion rollback failed:", rollbackError);
+      }
+    }
+    if (workbookBackup) {
+      try {
+        restoreExcelResidentDeletion(workbookBackup);
+      } catch (restoreError) {
+        workbookRestoreFailed = true;
+        console.error("Resident workbook rollback failed:", restoreError);
+      }
+    }
+    const message = workbookRestoreFailed || rollbackFailed
+      ? "Deletion may be partially completed across the database and workbook. Stop further changes and contact an administrator immediately."
+      : error instanceof Error && error.message === "DATABASE_URL is not configured"
+        ? getDatabaseErrorMessage(error)
+        : "Could not permanently delete the resident and associated records.";
+    return NextResponse.json({ error: message }, { status: 503 });
+  } finally {
+    client?.release();
   }
 }

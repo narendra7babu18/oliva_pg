@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
-import { ArrowLeft, Download, Search, UserX } from "lucide-react";
+import { ArrowLeft, Download, Search, Trash2, UserX } from "lucide-react";
 import AccountTaskbar from "@/components/AccountTaskbar";
 import AccountBackdrop from "@/components/AccountBackdrop";
 import ProfileMenu from "@/components/ProfileMenu";
@@ -62,6 +62,7 @@ export default function OwnerUsersPage() {
   const [role, setRole] = useState<"" | "owner" | "supervisor">("");
   const [search, setSearch] = useState("");
   const [error, setError] = useState("");
+  const [success, setSuccess] = useState("");
   const [busy, setBusy] = useState("");
   const [paymentForm, setPaymentForm] = useState({ residentId: "", month: "", amount: "", status: "Unpaid" });
   const [paymentMessage, setPaymentMessage] = useState("");
@@ -105,6 +106,7 @@ export default function OwnerUsersPage() {
       : `change this ${type} status to "${status}"`;
     if (!window.confirm(`Confirm you want to ${action}?`)) return;
     setError("");
+    setSuccess("");
     setBusy(id);
     try {
       const response = await fetch("/api/owner/users", {
@@ -122,10 +124,39 @@ export default function OwnerUsersPage() {
     }
   }
 
+  async function deleteResident(userId: string) {
+    const resident = users.find(user => user.userId === userId);
+    if (!resident || !window.confirm(
+      `Permanently delete ${resident.fullName} and their account, joining, payment, complaint, and registration records? This cannot be undone.`,
+    )) return;
+    setError("");
+    setSuccess("");
+    setBusy(userId);
+    try {
+      const response = await fetch("/api/owner/users", {
+        method: "DELETE",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ userId }),
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || "Could not permanently delete resident.");
+      setUsers(current => current.filter(user => user.userId !== userId));
+      setComplaints(current => current.filter(row => row["Resident ID"] !== userId));
+      setPayments(current => current.filter(row => row["Resident ID"] !== userId));
+      setPaymentForm(current => current.residentId === userId ? { ...current, residentId: "" } : current);
+      setSuccess(`${resident.fullName} and their associated records were permanently deleted.`);
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "Could not permanently delete resident.");
+    } finally {
+      setBusy("");
+    }
+  }
+
   async function assignComplaint(id: string, supervisorId: string) {
     const supervisorName = users.find(user => user.userId === supervisorId)?.fullName || "unassigned";
     if (!window.confirm(`Confirm assigning this complaint to ${supervisorName}?`)) return;
     setError("");
+    setSuccess("");
     setBusy(id);
     try {
       const response = await fetch("/api/owner/users", {
@@ -148,6 +179,7 @@ export default function OwnerUsersPage() {
     const resident = users.find(user => user.userId === paymentForm.residentId);
     if (!resident || !window.confirm(`Record ${paymentForm.status.toLowerCase()} rent of ₹${paymentForm.amount} for ${resident.fullName}, ${paymentForm.month}?`)) return;
     setError("");
+    setSuccess("");
     setPaymentMessage("");
     setSavingPayment(true);
     try {
@@ -210,6 +242,7 @@ export default function OwnerUsersPage() {
             </div>
           </div>
           {error&&<p className="mt-6 rounded-xl bg-red-50 p-4 font-bold text-red-800">{error}</p>}
+          {success&&<p role="status" className="mt-6 rounded-xl bg-[#edf3e8] p-4 font-bold text-[#173d31]">{success}</p>}
           {role === "owner" && tab === "residents" && <section aria-label="Active account totals" className="mt-6 grid gap-3 sm:grid-cols-2">
             <article className="rounded-xl bg-[#f4f6f1] p-4"><p className="text-sm font-medium text-[#667168]">Active residents</p><p className="mt-1 text-2xl font-bold text-[#173d31]">{error ? "—" : recordsLoaded ? activeResidentCount : "…"}</p></article>
             <article className="rounded-xl bg-[#f4f6f1] p-4"><p className="text-sm font-medium text-[#667168]">Active supervisors</p><p className="mt-1 text-2xl font-bold text-[#173d31]">{error ? "—" : recordsLoaded ? activeSupervisorCount : "…"}</p></article>
@@ -248,15 +281,18 @@ export default function OwnerUsersPage() {
                         {role === "owner" && (user.status === "active" ? (
                           <div className="flex items-center gap-2">
                             <button type="button" disabled={busy === user.userId} onClick={() => updateStatus("user", user.userId, "hold")} className="rounded-lg border border-amber-200 px-3 py-2 font-bold text-amber-800 disabled:opacity-50">{busy === user.userId ? "Updating..." : "Hold"}</button>
-                            <button type="button" disabled={busy === user.userId} onClick={() => updateStatus("user", user.userId, "inactive")} className="inline-flex items-center gap-1 rounded-lg border border-red-200 px-3 py-2 font-bold text-red-700 disabled:opacity-50"><UserX size={15}/>Remove</button>
+                            <button type="button" disabled={busy === user.userId} onClick={() => deleteResident(user.userId)} className="inline-flex items-center gap-1 rounded-lg border border-red-200 px-3 py-2 font-bold text-red-700 disabled:opacity-50"><UserX size={15}/>{busy === user.userId ? "Deleting..." : "Remove"}</button>
                           </div>
                         ) : user.status === "hold" ? (
                           <div className="flex items-center gap-2">
                             <button type="button" disabled={busy === user.userId} onClick={() => updateStatus("user", user.userId, "active")} className="rounded-lg border border-green-200 px-3 py-2 font-bold text-green-800 disabled:opacity-50">{busy === user.userId ? "Updating..." : "Release hold"}</button>
-                            <button type="button" disabled={busy === user.userId} onClick={() => updateStatus("user", user.userId, "inactive")} className="inline-flex items-center gap-1 rounded-lg border border-red-200 px-3 py-2 font-bold text-red-700 disabled:opacity-50"><UserX size={15}/>Remove</button>
+                            <button type="button" disabled={busy === user.userId} onClick={() => deleteResident(user.userId)} className="inline-flex items-center gap-1 rounded-lg border border-red-200 px-3 py-2 font-bold text-red-700 disabled:opacity-50"><UserX size={15}/>{busy === user.userId ? "Deleting..." : "Remove"}</button>
                           </div>
                         ) : (
-                          <button type="button" disabled={busy === user.userId} onClick={() => updateStatus("user", user.userId, "active")} className="rounded-lg border border-green-200 px-3 py-2 font-bold text-green-800 disabled:opacity-50">{busy === user.userId ? "Updating..." : "Restore"}</button>
+                          <div className="flex items-center gap-2">
+                            <button type="button" disabled={busy === user.userId} onClick={() => updateStatus("user", user.userId, "active")} className="rounded-lg border border-green-200 px-3 py-2 font-bold text-green-800 disabled:opacity-50">{busy === user.userId ? "Updating..." : "Restore"}</button>
+                            <button type="button" disabled={busy === user.userId} onClick={() => deleteResident(user.userId)} className="inline-flex items-center gap-1 rounded-lg border border-red-200 px-3 py-2 font-bold text-red-700 disabled:opacity-50"><Trash2 size={15}/>{busy === user.userId ? "Deleting..." : "Delete permanently"}</button>
+                          </div>
                         ))}
                       </td>
                     </tr>
