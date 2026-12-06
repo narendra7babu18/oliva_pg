@@ -3,18 +3,14 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useState, useSyncExternalStore } from "react";
 import { ArrowLeft, Eye, EyeOff, KeyRound, UserRound } from "lucide-react";
-
-function isValidDate(value: string) {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
-  const date = new Date(`${value}T00:00:00.000Z`);
-  return !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === value;
-}
+import { getIndiaDateInputValue, getServerIndiaDateInputValue, isValidDateNotAfterToday, subscribeToIndiaDateChanges } from "@/lib/date-validation";
 
 export default function LoginPage() {
   const router = useRouter();
   const [creating, setCreating] = useState(false);
+  const latestJoiningDate = useSyncExternalStore(subscribeToIndiaDateChanges, getIndiaDateInputValue, getServerIndiaDateInputValue);
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
@@ -41,10 +37,11 @@ export default function LoginPage() {
       return;
     }
     if (creating) {
-      if (!fullName.trim() || !/^\+?[0-9][0-9\s()-]{6,18}[0-9]$/.test(normalizedPhone)
+      if (!fullName.trim() || !/^[6-9]\d{9}$/.test(normalizedPhone)
         || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail)
         || !/^[2-9]\d{11}$/.test(aadhaarNumber)
-        || !roomNumber.trim() || !isValidDate(joiningDate)) {
+        || !/^\d{1,20}$/.test(roomNumber)
+        || !isValidDateNotAfterToday(joiningDate)) {
         setMessage("Check the required details: valid phone and email, Aadhaar, joining date, and room details.");
         return;
       }
@@ -52,7 +49,7 @@ export default function LoginPage() {
     setSubmitting(true);
     try {
       const body = creating
-        ? { username, fullName, phone: normalizedPhone, email: normalizedEmail, password, aadhaarLast4: aadhaarNumber.slice(-4), sharing, roomType, roomNumber: roomNumber.trim(), joiningDate }
+        ? { username, fullName, phone: normalizedPhone, email: normalizedEmail, password, aadhaarNumber, sharing, roomType, roomNumber, joiningDate }
         : { username, password };
       const response = await fetch(creating ? "/api/auth/register" : "/api/auth/login", {
         method: "POST",
@@ -100,13 +97,13 @@ export default function LoginPage() {
           {creating ? (
             <div className="grid gap-4 md:grid-cols-2">
               <label className="text-sm font-bold md:col-span-2">Full name<input value={fullName} onChange={e=>setFullName(e.target.value)} autoComplete="name" maxLength={100} required className="mt-2 w-full rounded-xl border border-[#b9c1b7] px-4 py-3 font-normal"/></label>
-              <label className="text-sm font-bold">Phone number<input value={phone} onChange={e=>setPhone(e.target.value)} type="tel" autoComplete="tel" pattern="\\+?[0-9][0-9\\s()\\-]{6,18}[0-9]" required className="mt-2 w-full rounded-xl border border-[#b9c1b7] px-4 py-3 font-normal"/></label>
+              <label className="text-sm font-bold">Phone number<input value={phone} onChange={e=>setPhone(e.target.value.replace(/\D/g,"").slice(0,10))} type="tel" inputMode="numeric" autoComplete="tel" pattern="[6-9][0-9]{9}" maxLength={10} required placeholder="10-digit mobile number" className="mt-2 w-full rounded-xl border border-[#b9c1b7] px-4 py-3 font-normal"/></label>
               <label className="text-sm font-bold">Email address<input value={email} onChange={e=>setEmail(e.target.value)} type="email" autoComplete="email" required placeholder="name@example.com" className="mt-2 w-full rounded-xl border border-[#b9c1b7] px-4 py-3 font-normal"/></label>
-              <label className="text-sm font-bold">Aadhaar number<input value={aadhaarNumber} onChange={e=>setAadhaarNumber(e.target.value.replace(/\D/g,"").slice(0,12))} inputMode="numeric" maxLength={12} required className="mt-2 w-full rounded-xl border border-[#b9c1b7] px-4 py-3 font-normal"/></label>
-              <label className="text-sm font-bold">Joining date<input value={joiningDate} onChange={e=>setJoiningDate(e.target.value)} type="date" required className="mt-2 w-full rounded-xl border border-[#b9c1b7] px-4 py-3 font-normal"/></label>
+              <label className="text-sm font-bold">Aadhaar number<input value={aadhaarNumber.replace(/(\d{4})(?=\d)/g,"$1 ")} onChange={e=>setAadhaarNumber(e.target.value.replace(/\D/g,"").slice(0,12))} inputMode="numeric" maxLength={14} required placeholder="4 digits × 3 groups" className="mt-2 w-full rounded-xl border border-[#b9c1b7] px-4 py-3 font-normal"/></label>
+              <label className="text-sm font-bold">Joining date<input value={joiningDate} onChange={e=>setJoiningDate(e.target.value)} type="date" max={latestJoiningDate} required className="mt-2 w-full rounded-xl border border-[#b9c1b7] px-4 py-3 font-normal"/></label>
               <label className="text-sm font-bold">Room sharing name<select value={sharing} onChange={e=>setSharing(e.target.value)} className="mt-2 w-full rounded-xl border border-[#b9c1b7] px-4 py-3 font-normal"><option>1 Sharing</option><option>2 Sharing</option><option>3 Sharing</option></select></label>
               <label className="text-sm font-bold">Room type<select value={roomType} onChange={e=>setRoomType(e.target.value)} className="mt-2 w-full rounded-xl border border-[#b9c1b7] px-4 py-3 font-normal"><option>AC</option><option>Non-AC</option></select></label>
-              <label className="text-sm font-bold">Room number<input value={roomNumber} onChange={e=>setRoomNumber(e.target.value)} maxLength={20} required placeholder="e.g. 204" className="mt-2 w-full rounded-xl border border-[#b9c1b7] px-4 py-3 font-normal"/></label>
+              <label className="text-sm font-bold">Room number<input value={roomNumber} onChange={e=>setRoomNumber(e.target.value.replace(/\D/g,"").slice(0,20))} inputMode="numeric" pattern="[0-9]{1,20}" maxLength={20} required placeholder="e.g. 204" className="mt-2 w-full rounded-xl border border-[#b9c1b7] px-4 py-3 font-normal"/></label>
               <div className="grid gap-4 md:col-span-2 md:grid-cols-2">
                 <label className="text-sm font-bold">User ID<input value={username} onChange={e=>setUsername(e.target.value.toLowerCase())} autoComplete="username" pattern="[a-z0-9._-]{3,32}" minLength={3} maxLength={32} required placeholder="3–32 letters or numbers" className="mt-2 w-full rounded-xl border border-[#b9c1b7] px-4 py-3 font-normal"/></label>
                 <label className="text-sm font-bold">Password<div className="mt-2 flex items-center rounded-xl border border-[#b9c1b7] px-4"><input value={password} onChange={e=>setPassword(e.target.value)} type={showPassword?"text":"password"} autoComplete="new-password" minLength={10} maxLength={128} required placeholder="At least 10 characters" className="w-full py-3 font-normal outline-none"/><button type="button" onClick={()=>setShowPassword(value=>!value)} aria-label={showPassword?"Hide password":"Show password"} className="ml-2 text-[#526158]">{showPassword?<EyeOff size={19}/>:<Eye size={19}/>}</button></div></label>

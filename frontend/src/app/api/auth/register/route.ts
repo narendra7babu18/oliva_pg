@@ -3,17 +3,12 @@ import crypto from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
 import type { PoolClient } from "pg";
 import { getDatabaseErrorMessage, getPool, isUniqueViolation } from "@/lib/database";
+import { isValidDateNotAfterToday } from "@/lib/date-validation";
 import { appendExcel } from "@/lib/excel";
 
 const sharingOptions = ["1 Sharing", "2 Sharing", "3 Sharing"] as const;
 const roomTypeOptions = ["AC", "Non-AC"] as const;
-const phonePattern = /^\+?[0-9][0-9\s()-]{6,18}[0-9]$/;
-
-function isValidDate(value: string) {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
-  const date = new Date(`${value}T00:00:00.000Z`);
-  return !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === value;
-}
+const phonePattern = /^[6-9]\d{9}$/;
 
 export async function POST(request: NextRequest) {
   const body = await request.json();
@@ -22,9 +17,10 @@ export async function POST(request: NextRequest) {
   const password = typeof body.password === "string" ? body.password : "";
   const phone = typeof body.phone === "string" ? body.phone.trim() : "";
   const email = typeof body.email === "string" ? body.email.trim().toLowerCase() : "";
-  const aadhaarLast4 = typeof body.aadhaarLast4 === "string" ? body.aadhaarLast4 : "";
+  const aadhaarNumber = typeof body.aadhaarNumber === "string" ? body.aadhaarNumber : "";
   const roomNumber = typeof body.roomNumber === "string" ? body.roomNumber.trim() : "";
   const joiningDate = typeof body.joiningDate === "string" ? body.joiningDate : "";
+  const aadhaarLast4 = aadhaarNumber.slice(-4);
   const sharing = sharingOptions.find(value => value === body.sharing);
   const roomType = roomTypeOptions.find(value => value === body.roomType);
   const monthlyRates = {
@@ -39,9 +35,9 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "Password must be 10–128 characters." }, { status: 400 });
   }
   if (!phonePattern.test(phone) || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)
-    || !/^\d{4}$/.test(aadhaarLast4)
-    || !sharing || !roomType || !roomNumber || roomNumber.length > 20
-    || !isValidDate(joiningDate)) {
+    || !/^[2-9]\d{11}$/.test(aadhaarNumber)
+    || !sharing || !roomType || !/^\d{1,20}$/.test(roomNumber)
+    || !isValidDateNotAfterToday(joiningDate)) {
     return NextResponse.json({ error: "Complete every account and joining detail." }, { status: 400 });
   }
 

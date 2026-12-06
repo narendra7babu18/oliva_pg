@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getActiveSessionUser } from "@/lib/authorization";
 import { getDatabaseErrorMessage, getPool } from "@/lib/database";
+import { isValidDateNotAfterToday } from "@/lib/date-validation";
 import { appendExcel, readExcel } from "@/lib/excel";
 
 const monthlyRates = {
@@ -86,7 +87,7 @@ export async function POST(request: NextRequest) {
   const photoBytes = photoMatch ? Buffer.from(photoMatch[1], "base64") : null;
 
   if (
-    !fullName || fullName.length > 120 || !phone || phone.length > 30
+    !fullName || fullName.length > 120 || !/^[6-9]\d{9}$/.test(phone)
     || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)
     || !/^\d{4}$/.test(aadhaarLast4)
     || !photoConsent
@@ -94,9 +95,9 @@ export async function POST(request: NextRequest) {
     || !photoMatch || photoBytes.toString("base64") !== photoMatch[1]
     || photoBytes[0] !== 0xff || photoBytes[1] !== 0xd8 || photoBytes[2] !== 0xff
     || photoBytes[photoBytes.length - 2] !== 0xff || photoBytes[photoBytes.length - 1] !== 0xd9
-    || !sharing || !roomType || !roomNumber || roomNumber.length > 20
+    || !sharing || !roomType || !/^\d{1,20}$/.test(roomNumber)
     || !roomFeatures || roomFeatures.length > 300
-    || !/^\d{4}-\d{2}-\d{2}$/.test(joiningDate)
+    || !isValidDateNotAfterToday(joiningDate)
   ) {
     return NextResponse.json({ error: "Enter valid resident and room details, then provide Aadhaar digits and a captured profile photo." }, { status: 400 });
   }

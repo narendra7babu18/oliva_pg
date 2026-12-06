@@ -208,12 +208,10 @@ export default function Home() {
             <p className="text-sm font-bold uppercase tracking-[0.2em] text-[#a18138]">Booking &amp; payments</p>
             <h2 className="mt-3 text-3xl font-bold">Confirm amounts with management</h2>
             <div className="mt-6 space-y-3">
-              <p className="rounded-xl bg-white p-4"><strong>Booking advance:</strong> ₹3,000–₹5,000</p>
-              <p className="rounded-xl bg-white p-4"><strong>Security deposit:</strong> ₹3,000–₹5,000</p>
-              <p className="rounded-xl bg-white p-4">Advance and security deposit are separate payments.</p>
+              <p className="rounded-xl bg-white p-4"><strong>Advance:</strong> ₹3,000–₹5,000</p>
               <p className="rounded-xl bg-white p-4"><strong>Payment contact:</strong> <a className="text-[#173d31] underline" href="tel:+917799478510">7799478510</a></p>
             </div>
-            <p className="mt-4 text-sm leading-6 text-[#667168]">Exact amounts depend on the booking. No verified UPI ID or QR code has been provided. A payment screenshot must be checked by management and is not automatic confirmation.</p>
+            <p className="mt-4 text-sm leading-6 text-[#667168]">Exact advance amounts depend on the booking. Residents can initiate monthly rent payments from their dashboard; management verifies and records each payment.</p>
           </div>
           <div className="rounded-3xl bg-white p-7">
             <h3 className="text-2xl font-bold">Other stay details</h3>

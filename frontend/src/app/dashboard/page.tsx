@@ -1,15 +1,17 @@
 "use client";
 import Image from "next/image";
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { Bell, BedDouble, IndianRupee, Wrench, Sparkles, Droplets, Wifi, Zap, Home, User, CreditCard, Grid2X2, MoreVertical, Bot, Send, X, Settings, Users } from "lucide-react";
 import LogoutButton from "@/components/LogoutButton";
+import { getIndiaDateInputValue, getServerIndiaDateInputValue, subscribeToIndiaDateChanges } from "@/lib/date-validation";
 
 const services = [
   ["My Room","BedDouble","#room"], ["Pay Rent","IndianRupee","#payments"],
   ["Raise Other Complaint","Wrench","/complaint"], ["Room Cleaning","Sparkles","/complaint?category=Room%20Cleaning"], ["Water Problem","Droplets","/complaint?category=Water%20Problem"],
   ["Wi-Fi Problem","Wifi","/complaint?category=Wi-Fi%20Problem"], ["Electricity","Zap","https://bijleebuddy.com/login.html"], ["My Complaints","Grid2X2","/my-complaints"],
 ];
+const upiId = process.env.NEXT_PUBLIC_UPI_ID?.trim() ?? "";
 
 type JoiningApplication = {
   applicationId: string;
@@ -52,6 +54,10 @@ export default function Dashboard() {
   const [paidMonths,setPaidMonths]=useState(0);
   const [paymentLoading,setPaymentLoading]=useState(true);
   const [paymentError,setPaymentError]=useState("");
+  const today=useSyncExternalStore(subscribeToIndiaDateChanges,getIndiaDateInputValue,getServerIndiaDateInputValue);
+  const [selectedBillingMonth,setSelectedBillingMonth]=useState("");
+  const billingMonth=selectedBillingMonth||today.slice(0,7);
+  const [upiCopyMessage,setUpiCopyMessage]=useState("");
   const [messages,setMessages]=useState<{from:"ai"|"user";text:string}[]>([
     {from:"ai",text:"Hello! Welcome to Oliva Mens & Colive. I'm your Oliva AI Assistant. How can I help you today?"}
   ]);
@@ -126,11 +132,22 @@ export default function Dashboard() {
     return()=>{cancelled=true;};
   },[]);
 
+  const monthAlreadyPaid=paymentHistory.some(payment=>payment.month===billingMonth&&payment.status.toLowerCase()==="paid");
+
   function selectSection(section:"home"|"room"|"payments"|"services"){
     setSelectedSection(section);
     setAiOpen(false);
     setNoticesOpen(false);
     setPaymentInfoOpen(false);
+  }
+
+  async function copyUpiId(){
+    try{
+      await navigator.clipboard.writeText(upiId);
+      setUpiCopyMessage("UPI ID copied.");
+    }catch{
+      setUpiCopyMessage("Could not copy automatically. Select and copy the UPI ID above.");
+    }
   }
 
   function askOliva(){
@@ -143,7 +160,7 @@ export default function Dashboard() {
     else if(lower.includes("food")||lower.includes("meal")) answer="Monthly residents receive breakfast, lunch and dinner, with vegetarian and non-vegetarian food, included in monthly rent. Contact management for meal timings and daily-stay arrangements.";
     else if(lower.includes("laundry")||lower.includes("washing")) answer="A washing machine and self-service laundry are available with no additional laundry charge. Contact management for the housekeeping schedule.";
     else if(lower.includes("electricity")||lower.includes("bill buddy")) answer="Residents currently pay or recharge electricity through the Bill Buddy app. Direct integration with Bill Buddy is not available.";
-    else if(lower.includes("advance")||lower.includes("deposit")||lower.includes("payment")||lower.includes("upi")) answer="Booking advance and security deposit are separate; each is currently quoted as ₹3,000–₹5,000 and must be confirmed with management. Payment contact: 7799478510. No verified UPI ID or QR code has been provided.";
+    else if(lower.includes("advance")||lower.includes("deposit")||lower.includes("payment")||lower.includes("upi")) answer="Advance is currently quoted as ₹3,000–₹5,000 and must be confirmed with management. Residents can pay monthly rent using UPI from the dashboard. Management verifies and records each payment.";
     else if(lower.includes("room number")||lower.includes("available room")) answer="Your requested room number is shown in My accommodation. Management must confirm availability and the final assignment.";
     else if(lower.includes("building")||lower.includes("lift")) answer="Lift access is available 24/7. Management confirms room allocation and availability.";
     else if(lower.includes("male")||lower.includes("female")||lower.includes("gender")) answer="Management has stated that male and female residents may stay in the same room. Please discuss rooming preferences and consent with management before booking.";
@@ -202,7 +219,16 @@ export default function Dashboard() {
           </div>}
           {(selectedSection==="home"||selectedSection==="payments")&&<div id="payments" className="scroll-mt-6 rounded-3xl bg-[#d9bd75] p-6 text-[#173d31]">
             <p className="text-sm font-bold">Payment information</p>
-            {joiningApplication?<><p className="mt-3 text-sm">{joiningApplication.fullName} · {joiningApplication.applicationId}</p><p className="mt-3 text-2xl font-bold">₹{joiningApplication.monthlyRent.toLocaleString("en-IN")}</p><p className="text-sm">Monthly rent per person</p><div className="mt-4 space-y-2 border-t border-[#173d31]/15 pt-4 text-sm"><p>Booking advance: ₹3,000–₹5,000</p><p>Security deposit: ₹3,000–₹5,000</p></div><p className="mt-3 text-xs leading-5">Amounts and payment verification must be confirmed by management.</p></>:<p className="mt-3 text-sm">{joiningApplication===undefined?"Loading payment details...":"Submit a joining application to see the rent details here."}</p>}
+            {joiningApplication?<><p className="mt-3 text-sm">{joiningApplication.fullName} · {joiningApplication.applicationId}</p><p className="mt-3 text-2xl font-bold">₹{joiningApplication.monthlyRent.toLocaleString("en-IN")}</p><p className="text-sm">Monthly rent per person</p><div className="mt-4 space-y-2 border-t border-[#173d31]/15 pt-4 text-sm"><p>Advance: ₹3,000–₹5,000</p></div><p className="mt-3 text-xs leading-5">Amounts and payment verification must be confirmed by management.</p></>:<p className="mt-3 text-sm">{joiningApplication===undefined?"Loading payment details...":"Submit a joining application to see the rent details here."}</p>}
+            {joiningApplication&&<div className="mt-4 rounded-xl bg-white/70 p-4 text-sm">
+              <p className="font-bold">Pay monthly rent</p>
+              <label className="mt-3 block text-xs font-bold">Rent month<input type="month" value={billingMonth} max={today.slice(0,7)} onChange={event=>setSelectedBillingMonth(event.target.value)} className="mt-1 w-full rounded-lg border border-[#b9c1b7] bg-white px-3 py-2 text-sm"/></label>
+              {upiId?<><div className="mt-3 flex flex-wrap items-center gap-2"><span className="text-xs">UPI ID:</span><code className="break-all font-bold">{upiId}</code><button type="button" onClick={copyUpiId} className="rounded-lg border border-[#173d31]/20 px-2 py-1 text-xs font-bold">Copy</button></div>
+                {monthAlreadyPaid?<p className="mt-3 rounded-lg bg-[#edf3e8] p-3 text-xs font-bold">Rent for this month is already recorded as paid.</p>:<a href={`upi://pay?${new URLSearchParams({pa:upiId,pn:"Oliva Mens & Colive",am:String(joiningApplication.monthlyRent),cu:"INR",tn:`Rent ${billingMonth}`})}`} className="mt-3 block rounded-xl bg-[#173d31] px-4 py-3 text-center font-bold text-white">Open UPI app · Pay ₹{joiningApplication.monthlyRent.toLocaleString("en-IN")}</a>}
+                <p className="mt-2 text-xs leading-5">On a computer, copy the UPI ID into your UPI app. Before paying, confirm the recipient shown by your app is Oliva Mens &amp; Colive. Payment is recorded only after management verifies it.</p>
+                {upiCopyMessage&&<p role="status" className="mt-2 text-xs font-bold">{upiCopyMessage}</p>}
+              </>:<p role="alert" className="mt-3 text-xs leading-5">UPI payments are not configured. Contact management to confirm the payment details.</p>}
+            </div>}
             <div className="mt-4 rounded-xl bg-white/70 p-4">
               <p className="text-sm font-bold">Months paid: {paymentError?"—":paymentLoading?"…":paidMonths}</p>
               {paymentError&&<p role="alert" className="mt-2 text-xs leading-5 text-red-800">{paymentError}</p>}
@@ -240,7 +266,7 @@ export default function Dashboard() {
       </aside>}
       {paymentInfoOpen&&<aside role="dialog" aria-label="Payment information" className="fixed bottom-20 right-4 z-50 w-[calc(100%-2rem)] max-w-sm overflow-hidden rounded-3xl border border-[#dfe3dc] bg-white shadow-2xl lg:bottom-6">
         <div className="flex items-center justify-between bg-[#173d31] px-5 py-4 text-white"><div><p className="font-bold">Payment information</p><p className="text-xs text-white/70">Please confirm before paying</p></div><button onClick={()=>setPaymentInfoOpen(false)} aria-label="Close payment information"><X size={20}/></button></div>
-        <div className="p-5 text-sm leading-6 text-[#4b5563]"><p>Contact management to confirm the amount and payment method. No verified UPI ID or QR code is configured here.</p><p className="mt-3">A payment screenshot must be verified by management; it does not confirm payment automatically.</p><a className="mt-4 inline-block font-bold text-[#173d31] underline" href="tel:+917799478510">Call 7799478510</a></div>
+        <div className="p-5 text-sm leading-6 text-[#4b5563]"><p>Use Pay Rent in your dashboard to open your UPI app with the monthly rent amount. Verify the recipient before paying; management must confirm payment before it is recorded.</p><a className="mt-4 inline-block font-bold text-[#173d31] underline" href="tel:+917799478510">Call 7799478510</a></div>
       </aside>}
       <nav className="fixed inset-x-0 bottom-0 z-40 border-t border-[#173d31]/10 bg-white/95 px-4 py-3 backdrop-blur lg:hidden">
         <div className="grid grid-cols-4 text-center text-[10px] font-bold text-[#748076]">

@@ -21,7 +21,7 @@ The app uses PostgreSQL user IDs and passwords. It does not use Google login and
 
 1. Create a Supabase project.
 2. In **Project Settings → Database → Connection string**, choose the **Session pooler** and copy its URI.
-3. Copy `.env.example` to `frontend/.env.local`. Set `DATABASE_URL` to that URI, `NEXT_PUBLIC_APP_URL` to the site URL, and set a unique random `AUTH_SECRET` (at least 32 characters).
+3. Copy `.env.example` to `frontend/.env.local`. Set `DATABASE_URL` to that URI, `NEXT_PUBLIC_APP_URL` to the site URL, and set a unique random `AUTH_SECRET` (at least 32 characters). Confirm `NEXT_PUBLIC_UPI_ID` is the correct Oliva receiving UPI ID before accepting payments.
 4. In Supabase **SQL Editor**, run `database/supabase-setup.sql` once. It creates the tables, including recovery-code storage, owner/supervisor limits, and denies direct anonymous/authenticated table access. For an existing database, run `database/migrations/003_account_recovery_codes.sql`.
 5. Start the frontend:
 
@@ -41,7 +41,7 @@ When PostgreSQL is not configured, a development-only dashboard preview is avail
 
 ## Deployment
 
-Set `DATABASE_URL`, `AUTH_SECRET`, and `NEXT_PUBLIC_APP_URL` in the hosting provider's environment settings. Do not commit environment secrets. Apply the database setup or migration before deploying. The local Excel workbook is not used for authentication or durable production storage.
+Set `DATABASE_URL`, `AUTH_SECRET`, `NEXT_PUBLIC_APP_URL`, and the verified `NEXT_PUBLIC_UPI_ID` in the hosting provider's environment settings. Do not commit environment secrets. Apply the database setup or migration before deploying. The local Excel workbook is not used for authentication or durable production storage. Residents can open a UPI payment intent for their monthly rent; management must verify payments and record them in the owner dashboard.
 
 ### Deploy on Render for free
 
