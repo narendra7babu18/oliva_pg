@@ -6,6 +6,7 @@ import { Bell, BedDouble, IndianRupee, Wrench, Sparkles, Droplets, Wifi, Zap, Us
 import LogoutButton from "@/components/LogoutButton";
 import AccountTaskbar from "@/components/AccountTaskbar";
 import AccountBackdrop from "@/components/AccountBackdrop";
+import AccountHeroBackground from "@/components/AccountHeroBackground";
 import { getIndiaDateInputValue, getServerIndiaDateInputValue, subscribeToIndiaDateChanges } from "@/lib/date-validation";
 
 const services = [
@@ -196,8 +197,9 @@ export default function Dashboard() {
     <main id="home" className="relative isolate min-h-screen bg-transparent pb-28">
       <AccountBackdrop/>
       <div className="relative z-10">
-      <header className="bg-[#173d31]/70 px-5 pb-24 pt-6 text-white backdrop-blur-sm lg:px-10">
-        <div className="mx-auto flex max-w-6xl items-center justify-between">
+      <header className="relative isolate bg-[#173d31] px-5 pb-16 pt-6 text-white lg:px-10">
+        <AccountHeroBackground />
+        <div className="relative z-10 mx-auto flex max-w-6xl items-center justify-between">
           <div className="rounded-xl bg-black px-2 py-1"><Image src="/oliva-logo-v3.png" alt="Oliva Mens and Colive" width={180} height={120} priority className="h-24 w-36 object-contain" /></div>
           <div className="relative flex items-center gap-3">
             <button onClick={()=>{setNoticesOpen(true);setAiOpen(false);setPaymentInfoOpen(false)}} className="grid h-11 w-11 place-items-center rounded-full bg-white/10" aria-label="Open notices"><Bell size={20}/></button>
@@ -215,12 +217,12 @@ export default function Dashboard() {
             </div>
           </div>
         </div>
-        {selectedSection==="home"&&<div id="profile" className="mx-auto mt-10 flex max-w-6xl items-center gap-4 scroll-mt-6">
+        {selectedSection==="home"&&<div id="profile" className="relative z-10 mx-auto mt-8 flex max-w-6xl items-center gap-4 scroll-mt-6">
           {profilePhoto?<Image src={profilePhoto} alt="Your profile photo" width={64} height={64} unoptimized className="h-16 w-16 rounded-full border-2 border-white/40 object-cover"/>:<div aria-hidden="true" className="grid h-16 w-16 shrink-0 place-items-center rounded-full border-2 border-white/40 bg-white/10 text-xl font-bold">{username.slice(0,1).toUpperCase()}</div>}
           <div><p className="text-[#d9bd75]">Good morning</p><h1 className="mt-1 text-3xl font-bold">{username}</h1><p className="mt-1 text-sm capitalize text-white/70">{role||"resident"} profile</p>{profileError&&<p role="status" className="mt-1 text-xs text-white/75">{profileError}</p>}</div>
         </div>}
       </header>
-      <section className="mx-auto -mt-14 max-w-6xl px-5 lg:px-10">
+      <section className="mx-auto mt-8 max-w-6xl px-5 lg:px-10">
         {applicationError&&(selectedSection==="home"||selectedSection==="room"||selectedSection==="payments")&&<p role="alert" className="mb-4 rounded-xl bg-red-50 p-4 text-sm font-bold text-red-800">{applicationError}</p>}
         <div className={`grid gap-4 ${selectedSection==="room"?"md:grid-cols-1":"md:grid-cols-[1.4fr_.6fr]"}`}>
           {(selectedSection==="home"||selectedSection==="room")&&<div id="room" className="scroll-mt-6 rounded-3xl bg-white p-6 shadow-xl shadow-[#173d31]/5">
