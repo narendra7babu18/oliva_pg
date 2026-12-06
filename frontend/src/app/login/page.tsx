@@ -84,15 +84,31 @@ export default function LoginPage() {
   }
 
   return (
-    <main className="grid min-h-screen bg-[#173d31] lg:grid-cols-[.82fr_1.18fr]">
-      <section className="hidden bg-[#173d31] lg:block">
+    <main className="relative isolate grid min-h-screen overflow-hidden bg-[#173d31] lg:grid-cols-[.82fr_1.18fr]">
+      <div aria-hidden="true" className="pointer-events-none absolute inset-0 z-0 overflow-hidden">
+        <div className="login-photo-drift login-photo-scroll absolute -left-[8%] top-[-7%] h-[36vh] w-[48vw] -rotate-6 overflow-hidden rounded-[2rem] opacity-40 shadow-2xl md:h-[48vh] md:w-[34vw]">
+          <Image src="/images/oliva-pg/building/exterior.png" alt="" fill sizes="(max-width: 768px) 48vw, 34vw" className="object-cover"/>
+        </div>
+        <div className="login-photo-drift login-photo-scroll absolute -right-[12%] top-[8%] h-[36vh] w-[48vw] rotate-6 overflow-hidden rounded-[2rem] opacity-35 shadow-2xl md:h-[48vh] md:w-[34vw]">
+          <Image src="/images/oliva-pg/bedrooms/premium-room.png" alt="" fill sizes="(max-width: 768px) 48vw, 34vw" className="object-cover"/>
+        </div>
+        <div className="login-photo-drift login-photo-scroll absolute -bottom-[14%] left-[12%] h-[42vh] w-[48vw] rotate-3 overflow-hidden rounded-[2rem] opacity-35 shadow-2xl md:h-[52vh] md:w-[32vw]">
+          <Image src="/images/oliva-pg/reception/lounge.png" alt="" fill sizes="(max-width: 768px) 48vw, 32vw" className="object-cover"/>
+        </div>
+        <div className="login-photo-drift login-photo-scroll absolute -bottom-[12%] right-[4%] h-[38vh] w-[48vw] -rotate-3 overflow-hidden rounded-[2rem] opacity-35 shadow-2xl md:h-[48vh] md:w-[32vw]">
+          <Image src="/images/oliva-pg/dining/hall.png" alt="" fill sizes="(max-width: 768px) 48vw, 32vw" className="object-cover"/>
+        </div>
+        <div className="absolute inset-0 bg-[#173d31]/60"/>
+        <div className="absolute inset-0 bg-gradient-to-br from-[#173d31]/20 via-transparent to-[#0d241d]/30"/>
+      </div>
+      <section className="relative z-10 hidden lg:block">
         <div className="sticky top-0 flex h-screen flex-col justify-between p-12 text-white">
           <Link href="/" className="flex items-center gap-2"><ArrowLeft size={18}/>Back to website</Link>
           <div><p className="text-5xl font-bold">Welcome home.</p><p className="mt-4 text-white/75">A comfortable stay, a connected community.</p></div>
         </div>
       </section>
-      <section className="grid place-items-center px-4 py-8">
-        <div className={`w-full rounded-[28px] bg-white p-6 shadow-2xl md:p-8 ${creating ? "max-w-3xl" : "max-w-md"}`}>
+      <section className="relative z-10 grid place-items-center px-4 py-8">
+        <div className={`w-full rounded-[28px] bg-white/95 p-6 text-[#111827] shadow-2xl backdrop-blur-sm md:p-8 ${creating ? "max-w-3xl" : "max-w-md"}`}>
           <div className="mb-6 text-center"><Image src="/oliva-logo-v3.png" alt="Oliva Mens and Colive" width={180} height={120} priority className="mx-auto h-20 w-32 rounded-2xl bg-black object-contain"/><h1 className="mt-4 text-2xl font-bold text-[#111827]">{creating ? "Create your Oliva account" : "Welcome to Oliva"}</h1></div>
           {creating ? (
             <div className="grid gap-4 md:grid-cols-2">

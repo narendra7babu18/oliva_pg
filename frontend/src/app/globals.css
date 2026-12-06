@@ -48,11 +48,44 @@ html { scroll-behavior: smooth; }
 
 .olive-float { animation: oliveFloat 4s ease-in-out infinite; }
 
+@keyframes loginPhotoFloat {
+  from { transform: translateY(0) scale(1.02); }
+  to { transform: translateY(-18px) scale(1.06); }
+}
+
+.login-photo-drift {
+  animation: loginPhotoFloat 18s ease-in-out infinite alternate;
+  will-change: transform;
+}
+
+.login-photo-drift:nth-of-type(even) {
+  animation-delay: -8s;
+  animation-duration: 22s;
+}
+
+@keyframes loginPhotoScroll {
+  from { translate: 0 7vh; }
+  to { translate: 0 -7vh; }
+}
+
+@supports (animation-timeline: scroll()) {
+  .login-photo-scroll {
+    animation: loginPhotoScroll linear both;
+    animation-timeline: scroll(root block);
+    animation-range: 0% 100%;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     scroll-behavior: auto !important;
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
+  }
+
+  .login-photo-drift,
+  .login-photo-scroll {
+    animation: none !important;
   }
 }
