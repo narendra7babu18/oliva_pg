@@ -407,7 +407,7 @@ export async function DELETE(request: NextRequest) {
       [residentId],
     );
     await client.query(
-      "DELETE FROM audit_logs WHERE actor_id = $1 OR (entity_type = 'user' AND entity_id = $1)",
+      "DELETE FROM audit_logs WHERE actor_id = $1 OR (entity_type = 'user' AND entity_id = $1::text)",
       [residentId],
     );
     await client.query("DELETE FROM account_recovery_codes WHERE user_id = $1", [residentId]);
@@ -438,6 +438,10 @@ export async function DELETE(request: NextRequest) {
     if (error instanceof ExcelResidentDeletionError && error.restoreFailed) {
       workbookRestoreFailed = true;
     }
+    let errorCode = "";
+    if (typeof error === "object" && error !== null && "code" in error && typeof error.code === "string") {
+      errorCode = error.code;
+    }
     if (transactionStarted && client) {
       try {
         await client.query("ROLLBACK");
@@ -454,11 +458,25 @@ export async function DELETE(request: NextRequest) {
         console.error("Resident workbook rollback failed:", restoreError);
       }
     }
-    const message = workbookRestoreFailed || rollbackFailed
-      ? "Deletion may be partially completed across the database and workbook. Stop further changes and contact an administrator immediately."
-      : error instanceof Error && error.message === "DATABASE_URL is not configured"
-        ? getDatabaseErrorMessage(error)
-        : "Could not permanently delete the resident and associated records.";
+    let message = "Could not delete the resident and associated records; check server logs before retrying.";
+    if (workbookRestoreFailed || rollbackFailed) {
+      message = "Deletion may be partially completed across the database and workbook. Stop further changes and contact an administrator immediately.";
+    } else if (errorCode === "23503") {
+      message = "A related database record still references this resident. Deletion was rolled back; contact an administrator.";
+    } else if (["42P01", "42703", "42883"].includes(errorCode)) {
+      message = "The database schema is missing or incompatible with permanent deletion. Apply the latest schema updates and retry.";
+    } else if (errorCode === "42501") {
+      message = "The database account does not have permission to delete these records.";
+    } else if (
+      errorCode === "28P01"
+      || errorCode === "28000"
+      || ["ECONNREFUSED", "ECONNRESET", "ENOTFOUND", "ETIMEDOUT"].includes(errorCode)
+      || (error instanceof Error && error.message === "DATABASE_URL is not configured")
+    ) {
+      message = getDatabaseErrorMessage(error);
+    } else if (["EACCES", "EPERM", "EROFS", "ENOSPC"].includes(errorCode)) {
+      message = "The server could not update the resident records workbook. Check its storage permissions and available space.";
+    }
     return NextResponse.json({ error: message }, { status: 503 });
   } finally {
     client?.release();
