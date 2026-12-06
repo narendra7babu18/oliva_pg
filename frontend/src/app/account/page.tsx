@@ -83,7 +83,7 @@ export default function AccountPage() {
   }
 
   return (
-    <main className="relative isolate min-h-screen bg-[#f4f6f1]/90 px-5 py-9 pb-28 text-[#111827]">
+    <main className="relative isolate min-h-screen bg-transparent px-5 py-9 pb-28 text-[#111827]">
       <AccountBackdrop />
       <div className="relative z-10 mx-auto max-w-6xl">
         <section className="mx-auto max-w-xl rounded-3xl bg-white p-6 shadow-xl md:p-8">

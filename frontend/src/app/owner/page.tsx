@@ -32,10 +32,10 @@ export default function OwnerDashboard() {
   ];
 
   return (
-    <main className="relative isolate min-h-screen bg-[#f4f6f1]/90 px-5 py-9 pb-28 text-[#111827]">
+    <main className="relative isolate min-h-screen bg-transparent px-5 py-9 pb-28 text-[#111827]">
       <AccountBackdrop />
       <div className="relative z-10 mx-auto max-w-6xl">
-        <header className="rounded-3xl bg-[#173d31] p-7 text-white md:p-10">
+        <header className="rounded-3xl bg-[#173d31]/70 p-7 text-white backdrop-blur-sm md:p-10">
           <div className="flex flex-col gap-5 sm:flex-row sm:items-start sm:justify-between">
             <div>
               <p className="text-sm font-bold uppercase tracking-[0.18em] text-[#d9bd75]">Oliva Mens &amp; Colive</p>

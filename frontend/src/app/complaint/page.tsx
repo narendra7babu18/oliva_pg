@@ -51,7 +51,7 @@ function ComplaintForm() {
     }
   }
   return (
-    <main className="relative isolate min-h-screen bg-[#f4f6f1]/90 px-5 py-8 pb-28 text-[#111827]">
+    <main className="relative isolate min-h-screen bg-transparent px-5 py-8 pb-28 text-[#111827]">
       <AccountBackdrop />
       <div className="relative z-10 mx-auto max-w-2xl"><Link href="/dashboard" className="flex items-center gap-2 text-sm font-bold text-[#173d31]"><ArrowLeft size={17}/>Back to dashboard</Link>
       <div className="mt-8 rounded-[28px] bg-white p-7 shadow-xl md:p-10"><p className="text-sm font-bold uppercase tracking-[0.18em] text-[#8a6829]">Resident support</p><h1 className="mt-2 text-3xl font-bold">Raise other complaint</h1>

@@ -40,7 +40,7 @@ export default function MyComplaintsPage() {
   }, []);
 
   return (
-    <main className="relative isolate min-h-screen bg-[#f4f6f1]/90 px-5 py-8 pb-28 text-[#111827]">
+    <main className="relative isolate min-h-screen bg-transparent px-5 py-8 pb-28 text-[#111827]">
       <AccountBackdrop />
       <div className="relative z-10 mx-auto max-w-3xl">
         <Link href="/dashboard" className="flex items-center gap-2 text-sm font-bold text-[#173d31]">

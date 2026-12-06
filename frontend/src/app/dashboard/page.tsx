@@ -193,10 +193,10 @@ export default function Dashboard() {
   }
 
   return (
-    <main id="home" className="relative isolate min-h-screen bg-[#f4f6f1]/90 pb-28">
+    <main id="home" className="relative isolate min-h-screen bg-transparent pb-28">
       <AccountBackdrop/>
       <div className="relative z-10">
-      <header className="bg-[#173d31] px-5 pb-24 pt-6 text-white lg:px-10">
+      <header className="bg-[#173d31]/70 px-5 pb-24 pt-6 text-white backdrop-blur-sm lg:px-10">
         <div className="mx-auto flex max-w-6xl items-center justify-between">
           <div className="rounded-xl bg-black px-2 py-1"><Image src="/oliva-logo-v3.png" alt="Oliva Mens and Colive" width={180} height={120} priority className="h-24 w-36 object-contain" /></div>
           <div className="relative flex items-center gap-3">

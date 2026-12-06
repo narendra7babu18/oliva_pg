@@ -191,7 +191,7 @@ export default function OwnerUsersPage() {
   const taskbarRole = role === "owner" || role === "supervisor" ? role : null;
 
   return (
-    <main className="relative isolate min-h-screen bg-[#f4f6f1]/90 px-5 py-9 pb-28 text-[#111827]">
+    <main className="relative isolate min-h-screen bg-transparent px-5 py-9 pb-28 text-[#111827]">
       <AccountBackdrop />
       <div className="relative z-10 mx-auto max-w-6xl">
         <Link href={role === "supervisor" ? "/supervisor" : "/owner"} className="flex items-center gap-2 text-sm font-bold text-[#173d31]"><ArrowLeft size={17}/>Back to dashboard</Link>
