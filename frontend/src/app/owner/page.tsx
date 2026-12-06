@@ -2,13 +2,21 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { ArrowRight, Building2, ClipboardList, CreditCard, Users } from "lucide-react";
+import { ArrowRight, Building2, ClipboardList, CreditCard, UserRound, Users } from "lucide-react";
 import ProfileMenu from "@/components/ProfileMenu";
 
 type Account = {
   role: "resident" | "supervisor" | "owner";
   status: string;
 };
+
+const ownerLinks = [
+  { label: "Profile", description: "View and update your owner account", href: "/account", icon: UserRound },
+  { label: "Residents management", description: "Resident accounts and joining details", href: "/owner/users?view=residents", icon: Users },
+  { label: "Supervisor activity", description: "Supervisor requests and activity", href: "/owner/users?view=requests", icon: ClipboardList },
+  { label: "Payments status", description: "Review and update rent records", href: "/owner/users?view=payments", icon: CreditCard },
+  { label: "Complaints", description: "Review and manage resident complaints", href: "/owner/users?view=complaints", icon: ClipboardList },
+];
 
 export default function OwnerDashboard() {
   const [accounts, setAccounts] = useState<(Account & { paymentStatus?: string; complaintStatus?: string })[]>([]);
@@ -47,7 +55,7 @@ export default function OwnerDashboard() {
           <div className="flex flex-col gap-5 sm:flex-row sm:items-start sm:justify-between">
             <div>
               <p className="text-sm font-bold uppercase tracking-[0.18em] text-[#d9bd75]">Oliva Mens &amp; Colive</p>
-              <h1 className="mt-3 text-3xl font-bold md:text-4xl">Owner dashboard</h1>
+              <h1 className="mt-3 text-3xl font-bold md:text-4xl">Owner</h1>
               <p className="mt-2 text-white/75">Manage accounts and review current account limits.</p>
             </div>
             <ProfileMenu role="owner" />
@@ -77,6 +85,18 @@ export default function OwnerDashboard() {
               <ArrowRight className="text-[#667168] transition group-hover:translate-x-1" />
             </Link>
           </div>
+        </section>
+
+        <section className="mt-8 pb-8">
+          <h2 className="text-xl font-bold">Quick access</h2>
+          <nav aria-label="Owner dashboard sections" className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            {ownerLinks.map(({ label, description, href, icon: Icon }) => (
+              <Link key={label} href={href} className="group flex items-center justify-between rounded-2xl bg-white p-5 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md">
+                <span className="flex items-center gap-3"><Icon className="shrink-0 text-[#315945]" /><span><strong className="block">{label}</strong><span className="mt-1 block text-sm text-[#667168]">{description}</span></span></span>
+                <ArrowRight className="shrink-0 text-[#667168] transition group-hover:translate-x-1" />
+              </Link>
+            ))}
+          </nav>
         </section>
       </div>
     </main>

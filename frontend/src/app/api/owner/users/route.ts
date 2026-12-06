@@ -29,6 +29,7 @@ export async function GET(request: NextRequest) {
       const registration = registrations.find(record => record["Resident ID"] === row.id);
       const userPayments = payments.filter(record => record["Resident ID"] === row.id);
       const userComplaints = complaints.filter(record => record["Resident ID"] === row.id);
+      const complaintStatuses = userComplaints.map(record => String(record.Status ?? "").toLowerCase());
       return {
       userId: row.id,
       username: row.username,
@@ -38,6 +39,10 @@ export async function GET(request: NextRequest) {
       role: row.role,
       status: row.status,
       createdAt: row.created_at,
+      aadhaarLast4: user.role === "owner"
+        ? String(registration?.["Aadhaar Last 4"] ?? registration?.["ID Reference Last 4"] ?? "")
+        : "",
+      joiningDate: registration?.["Joining Date"] ?? "",
       roomNumber: registration?.["Room Number"] ?? "",
       roomFeatures: registration?.["Room Features"] ?? "",
       monthlyRent: registration?.["Monthly Rent"] ?? "",
@@ -46,10 +51,12 @@ export async function GET(request: NextRequest) {
         ? String(userPayments[userPayments.length - 1].Status ?? "Unpaid")
         : "Not recorded",
       complaintStatus: userComplaints.length
-        ? userComplaints.some(record => !["resolved", "closed", "solved"].includes(String(record.Status).toLowerCase()))
-          ? "Open"
-          : "Resolved"
-        : "None",
+        ? complaintStatuses.some(status => !["resolved", "closed", "solved", "completed - pending owner"].includes(status))
+          ? "Complaints"
+          : complaintStatuses.some(status => status === "completed - pending owner")
+            ? "Under review"
+            : "Solved"
+        : "No complaints",
       complaintCount: userComplaints.length,
     };
     });
@@ -99,9 +106,12 @@ export async function GET(request: NextRequest) {
         Phone: row.phone ?? "",
         Role: row.role,
         Status: row.status,
+        "Aadhaar last 4": row.aadhaarLast4,
         "Room number": row.roomNumber,
         "Room features": row.roomFeatures,
         "Monthly rent": row.monthlyRent,
+        "Account created": row.createdAt,
+        "Joining date": row.joiningDate,
         "Joining status": row.joiningStatus,
         "Payment status": row.paymentStatus,
         "Complaint status": row.complaintStatus,
@@ -191,20 +201,21 @@ export async function PATCH(request: NextRequest) {
       return NextResponse.json({ ok: true });
     }
 
-    if (type === "user" && typeof id === "string" && status === "inactive") {
+    if (type === "user" && typeof id === "string" && ["active", "hold", "inactive"].includes(status)) {
       const result = await getPool().query(
-        `UPDATE users SET status = 'inactive'
+        `UPDATE users SET status = $3
            WHERE id = $1 AND id <> $2
-             AND role_id = 1 AND status <> 'inactive'
+             AND role_id = 1 AND status <> $3
            RETURNING id`,
-        [id, actor.id],
+        [id, actor.id, status],
       );
       if (result.rowCount !== 1) {
-        return NextResponse.json({ error: "Resident account was not found or is already inactive." }, { status: 404 });
+        return NextResponse.json({ error: "Resident account was not found or already has that status." }, { status: 404 });
       }
+      const action = status === "inactive" ? "account_deactivated" : status === "hold" ? "account_held" : "account_reactivated";
       await getPool().query(
-        "INSERT INTO audit_logs (id, actor_id, action, entity_type, entity_id) VALUES ($1, $2, 'account_deactivated', 'user', $3)",
-        [crypto.randomUUID(), actor.id, id],
+        "INSERT INTO audit_logs (id, actor_id, action, entity_type, entity_id) VALUES ($1, $2, $3, 'user', $4)",
+        [crypto.randomUUID(), actor.id, action, id],
       );
       return NextResponse.json({ ok: true });
     }

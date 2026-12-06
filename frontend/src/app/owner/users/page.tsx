@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
 import { ArrowLeft, Download, Search, UserX } from "lucide-react";
 
 type UserRow = {
@@ -13,6 +13,8 @@ type UserRow = {
   role: string;
   status: string;
   createdAt: string;
+  aadhaarLast4: string;
+  joiningDate: string;
   roomNumber: string;
   monthlyRent: string | number;
   joiningStatus: string;
@@ -23,13 +25,36 @@ type UserRow = {
 
 type ReportRecord = Record<string, string>;
 type ViewTab = "residents" | "removed" | "supervisors" | "payments" | "complaints" | "requests";
+const directoryViews: ViewTab[] = ["residents", "removed", "supervisors", "payments", "complaints", "requests"];
+
+function getDirectoryView(): ViewTab {
+  const view = new URLSearchParams(window.location.search).get("view");
+  return directoryViews.find(value => value === view) ?? "residents";
+}
+
+function getServerDirectoryView(): ViewTab {
+  return "residents";
+}
+
+function subscribeToDirectoryNavigation(onChange: () => void) {
+  window.addEventListener("popstate", onChange);
+  return () => window.removeEventListener("popstate", onChange);
+}
+
+function formatAccountDate(value: string, dateOnly = false) {
+  if (!value) return "—";
+  const date = new Date(dateOnly ? `${value}T00:00:00+05:30` : value);
+  return Number.isNaN(date.getTime()) ? "—" : date.toLocaleDateString("en-IN", { timeZone: "Asia/Kolkata" });
+}
 
 export default function OwnerUsersPage() {
   const [users, setUsers] = useState<UserRow[]>([]);
   const [complaints, setComplaints] = useState<ReportRecord[]>([]);
   const [payments, setPayments] = useState<ReportRecord[]>([]);
   const [requests, setRequests] = useState<ReportRecord[]>([]);
-  const [tab, setTab] = useState<ViewTab>("residents");
+  const initialView = useSyncExternalStore(subscribeToDirectoryNavigation, getDirectoryView, getServerDirectoryView);
+  const [tabOverride, setTabOverride] = useState<ViewTab | null>(null);
+  const tab = tabOverride ?? initialView;
   const [role, setRole] = useState<"owner" | "supervisor">("owner");
   const [search, setSearch] = useState("");
   const [error, setError] = useState("");
@@ -69,7 +94,10 @@ export default function OwnerUsersPage() {
   }, []);
 
   async function updateStatus(type: string, id: string, status: string) {
-    if (!window.confirm(`Confirm changing this ${type} status to "${status}"?`)) return;
+    const action = type === "user"
+      ? status === "hold" ? "place this resident on hold" : status === "inactive" ? "remove this resident" : "restore this resident"
+      : `change this ${type} status to "${status}"`;
+    if (!window.confirm(`Confirm you want to ${action}?`)) return;
     setError("");
     setBusy(id);
     try {
@@ -138,11 +166,12 @@ export default function OwnerUsersPage() {
   const matches = (...values: unknown[]) => values.some(value => String(value ?? "").toLowerCase().includes(normalizedSearch));
   const activeResidents = users.filter(user => user.role === "resident" && user.status === "active" && matches(user.fullName, user.username, user.phone, user.email, user.roomNumber));
   const removedResidents = users.filter(user => user.role === "resident" && user.status !== "active" && matches(user.fullName, user.username, user.phone, user.email, user.roomNumber));
+  const inactiveOrHeldResidents = users.filter(user => user.role === "resident" && user.status !== "active").length;
   const supervisors = users.filter(user => user.role === "supervisor" && matches(user.fullName, user.username, user.phone, user.email));
   const visibleComplaints = complaints.filter(row => matches(row.Resident, row.Category, row.Description, row.Supervisor, row.Status));
   const tabs: { id: ViewTab; label: string }[] = [
     { id: "residents", label: `Residents (${users.filter(user => user.role === "resident" && user.status === "active").length})` },
-    { id: "removed", label: `Removed residents (${users.filter(user => user.role === "resident" && user.status !== "active").length})` },
+    { id: "removed", label: `Inactive / on hold (${inactiveOrHeldResidents})` },
     { id: "supervisors", label: `Supervisors (${users.filter(user => user.role === "supervisor").length})` },
     ...(role === "owner" ? [
       { id: "payments" as const, label: `Payments (${payments.length})` },
@@ -159,7 +188,7 @@ export default function OwnerUsersPage() {
         <Link href={role === "supervisor" ? "/supervisor" : "/owner"} className="flex items-center gap-2 text-sm font-bold text-[#173d31]"><ArrowLeft size={17}/>Back to dashboard</Link>
         <section className="mt-7 rounded-3xl bg-white p-6 shadow-xl md:p-8">
           <div className="flex flex-wrap items-start justify-between gap-4">
-            <div><h1 className="text-3xl font-bold">{role === "supervisor" ? "Supervisor account directory" : "Owner management"}</h1><p className="mt-2 text-[#4b5563]">Resident and supervisor details, account status, and work updates.</p></div>
+            <div><h1 className="text-3xl font-bold">{role === "supervisor" ? "Supervisor account directory" : "Management"}</h1><p className="mt-2 text-[#4b5563]">Resident and supervisor details, account status, and work updates.</p></div>
             {role === "owner" && <a href="/api/owner/users?format=xlsx" className="inline-flex items-center gap-2 rounded-xl bg-[#173d31] px-4 py-3 font-bold text-white"><Download size={18}/>Export Excel report</a>}
           </div>
           {error&&<p className="mt-6 rounded-xl bg-red-50 p-4 font-bold text-red-800">{error}</p>}
@@ -168,10 +197,51 @@ export default function OwnerUsersPage() {
             <input value={search} onChange={event => setSearch(event.target.value)} className="w-full py-3 outline-none" placeholder="Search accounts, residents, or work" aria-label="Search account directory" />
           </label>
           <nav aria-label="Owner status views" className="mt-6 flex flex-wrap gap-2">
-            {tabs.map(item => <button key={item.id} type="button" onClick={() => setTab(item.id)} className={`rounded-full px-4 py-2 text-sm font-bold ${tab === item.id ? "bg-[#173d31] text-white" : "bg-[#edf3e8] text-[#173d31]"}`}>{item.label}</button>)}
+            {tabs.map(item => <button key={item.id} type="button" onClick={() => setTabOverride(item.id)} className={`rounded-full px-4 py-2 text-sm font-bold ${tab === item.id ? "bg-[#173d31] text-white" : "bg-[#edf3e8] text-[#173d31]"}`}>{item.label}</button>)}
           </nav>
           <div className="mt-5 overflow-x-auto">
-            {(tab === "residents" || tab === "removed") && <table className="w-full min-w-[1050px] text-left text-sm"><thead className="border-b text-[#4b5563]"><tr>{["Login ID","Resident","Room","Joining","Payment","Complaints","Account","Action"].map(value=><th key={value} className="px-3 py-3 font-bold">{value}</th>)}</tr></thead><tbody>{(tab === "residents" ? activeResidents : removedResidents).map(user=><tr key={user.userId} className="border-b border-[#edf0ea]"><td className="px-3 py-3 font-bold">{user.username}</td><td className="px-3 py-3">{user.fullName}<span className="block text-xs text-[#667168]">{user.phone || user.email || "No contact details"}</span></td><td className="px-3 py-3">{user.roomNumber || "Not assigned"}</td><td className="px-3 py-3">{user.joiningStatus}</td><td className="px-3 py-3">{user.paymentStatus}</td><td className="px-3 py-3">{user.complaintStatus} ({user.complaintCount})</td><td className="px-3 py-3 capitalize">{user.status}</td><td className="px-3 py-3">{role === "owner" && user.status === "active" && <button type="button" disabled={busy === user.userId} onClick={() => updateStatus("user", user.userId, "inactive")} className="inline-flex items-center gap-1 rounded-lg border border-red-200 px-3 py-2 font-bold text-red-700 disabled:opacity-50"><UserX size={15}/>{busy === user.userId ? "Removing..." : "Remove"}</button>}</td></tr>)}</tbody></table>}
+            {(tab === "residents" || tab === "removed") && (
+              <table className="w-full min-w-[1450px] text-left text-sm">
+                <thead className="border-b text-[#4b5563]">
+                  <tr>
+                    {["Login ID", "Resident"].map(value => <th key={value} className="px-3 py-3 font-bold">{value}</th>)}
+                    {role === "owner" && <th className="px-3 py-3 font-bold">Aadhaar</th>}
+                    {["Room", "Account created", "Joining date", "Joining status", "Payment", "Complaint status", "Account", "Actions"].map(value => <th key={value} className="px-3 py-3 font-bold">{value}</th>)}
+                  </tr>
+                </thead>
+                <tbody>
+                  {(tab === "residents" ? activeResidents : removedResidents).map(user => (
+                    <tr key={user.userId} className="border-b border-[#edf0ea]">
+                      <td className="px-3 py-3 font-bold">{user.username}</td>
+                      <td className="px-3 py-3">{user.fullName}<span className="block text-xs text-[#667168]">{user.phone || user.email || "No contact details"}</span></td>
+                      {role === "owner" && <td className="px-3 py-3 font-mono">{user.aadhaarLast4 ? `•••• •••• ${user.aadhaarLast4}` : "—"}</td>}
+                      <td className="px-3 py-3">{user.roomNumber || "Not assigned"}</td>
+                      <td className="whitespace-nowrap px-3 py-3">{formatAccountDate(user.createdAt)}</td>
+                      <td className="whitespace-nowrap px-3 py-3">{formatAccountDate(user.joiningDate, true)}</td>
+                      <td className="px-3 py-3">{user.joiningStatus}</td>
+                      <td className="px-3 py-3">{user.paymentStatus}</td>
+                      <td className="px-3 py-3">{user.complaintStatus} ({user.complaintCount})</td>
+                      <td className="px-3 py-3 capitalize">{user.status === "hold" ? "On hold" : user.status}</td>
+                      <td className="px-3 py-3">
+                        {role === "owner" && (user.status === "active" ? (
+                          <div className="flex items-center gap-2">
+                            <button type="button" disabled={busy === user.userId} onClick={() => updateStatus("user", user.userId, "hold")} className="rounded-lg border border-amber-200 px-3 py-2 font-bold text-amber-800 disabled:opacity-50">{busy === user.userId ? "Updating..." : "Hold"}</button>
+                            <button type="button" disabled={busy === user.userId} onClick={() => updateStatus("user", user.userId, "inactive")} className="inline-flex items-center gap-1 rounded-lg border border-red-200 px-3 py-2 font-bold text-red-700 disabled:opacity-50"><UserX size={15}/>Remove</button>
+                          </div>
+                        ) : user.status === "hold" ? (
+                          <div className="flex items-center gap-2">
+                            <button type="button" disabled={busy === user.userId} onClick={() => updateStatus("user", user.userId, "active")} className="rounded-lg border border-green-200 px-3 py-2 font-bold text-green-800 disabled:opacity-50">{busy === user.userId ? "Updating..." : "Release hold"}</button>
+                            <button type="button" disabled={busy === user.userId} onClick={() => updateStatus("user", user.userId, "inactive")} className="inline-flex items-center gap-1 rounded-lg border border-red-200 px-3 py-2 font-bold text-red-700 disabled:opacity-50"><UserX size={15}/>Remove</button>
+                          </div>
+                        ) : (
+                          <button type="button" disabled={busy === user.userId} onClick={() => updateStatus("user", user.userId, "active")} className="rounded-lg border border-green-200 px-3 py-2 font-bold text-green-800 disabled:opacity-50">{busy === user.userId ? "Updating..." : "Restore"}</button>
+                        ))}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            )}
             {tab === "supervisors" && <table className="w-full min-w-[800px] text-left text-sm"><thead className="border-b text-[#4b5563]"><tr>{["Supervisor","Login ID","Email","Phone","Account status","Requests"].map(value=><th key={value} className="px-3 py-3 font-bold">{value}</th>)}</tr></thead><tbody>{supervisors.map(user=><tr key={user.userId} className="border-b border-[#edf0ea]"><td className="px-3 py-3 font-bold">{user.fullName}</td><td className="px-3 py-3">{user.username}</td><td className="px-3 py-3">{user.email || "—"}</td><td className="px-3 py-3">{user.phone || "—"}</td><td className="px-3 py-3 capitalize">{user.status}</td><td className="px-3 py-3">{requests.filter(request => request["Supervisor ID"] === user.userId).length}</td></tr>)}</tbody></table>}
             {tab === "payments" && <>
               <form onSubmit={recordPayment} className="mb-5 grid gap-3 rounded-xl bg-[#f4f6f1] p-4 sm:grid-cols-2 lg:grid-cols-4">

@@ -11,6 +11,8 @@ export default function LoginPage() {
   const router = useRouter();
   const [creating, setCreating] = useState(false);
   const latestJoiningDate = useSyncExternalStore(subscribeToIndiaDateChanges, getIndiaDateInputValue, getServerIndiaDateInputValue);
+  const [joiningDateOverride, setJoiningDateOverride] = useState<string | null>(null);
+  const joiningDate = joiningDateOverride ?? latestJoiningDate;
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
@@ -21,7 +23,6 @@ export default function LoginPage() {
   const [sharing, setSharing] = useState("2 Sharing");
   const [roomType, setRoomType] = useState("AC");
   const [roomNumber, setRoomNumber] = useState("");
-  const [joiningDate, setJoiningDate] = useState("");
   const [message, setMessage] = useState("");
   const [accountCreated, setAccountCreated] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -116,7 +117,7 @@ export default function LoginPage() {
               <label className="text-sm font-bold">Phone number<input value={phone} onChange={e=>setPhone(e.target.value.replace(/\D/g,"").slice(0,10))} type="tel" inputMode="numeric" autoComplete="tel" pattern="[6-9][0-9]{9}" maxLength={10} required placeholder="10-digit mobile number" className="mt-2 w-full rounded-xl border border-[#b9c1b7] px-4 py-3 font-normal"/></label>
               <label className="text-sm font-bold">Email address<input value={email} onChange={e=>setEmail(e.target.value)} type="email" autoComplete="email" required placeholder="name@example.com" className="mt-2 w-full rounded-xl border border-[#b9c1b7] px-4 py-3 font-normal"/></label>
               <label className="text-sm font-bold">Aadhaar number<input value={aadhaarNumber.replace(/(\d{4})(?=\d)/g,"$1 ")} onChange={e=>setAadhaarNumber(e.target.value.replace(/\D/g,"").slice(0,12))} inputMode="numeric" maxLength={14} required placeholder="4 digits × 3 groups" className="mt-2 w-full rounded-xl border border-[#b9c1b7] px-4 py-3 font-normal"/></label>
-              <label className="text-sm font-bold">Joining date<input value={joiningDate} onChange={e=>setJoiningDate(e.target.value)} type="date" max={latestJoiningDate} required className="mt-2 w-full rounded-xl border border-[#b9c1b7] px-4 py-3 font-normal"/></label>
+              <label className="text-sm font-bold">Joining date<input value={joiningDate} onChange={e=>setJoiningDateOverride(e.target.value)} type="date" max={latestJoiningDate} required className="mt-2 w-full rounded-xl border border-[#b9c1b7] px-4 py-3 font-normal"/></label>
               <label className="text-sm font-bold">Room sharing name<select value={sharing} onChange={e=>setSharing(e.target.value)} className="mt-2 w-full rounded-xl border border-[#b9c1b7] px-4 py-3 font-normal"><option>1 Sharing</option><option>2 Sharing</option><option>3 Sharing</option></select></label>
               <label className="text-sm font-bold">Room type<select value={roomType} onChange={e=>setRoomType(e.target.value)} className="mt-2 w-full rounded-xl border border-[#b9c1b7] px-4 py-3 font-normal"><option>AC</option><option>Non-AC</option></select></label>
               <label className="text-sm font-bold">Room number<input value={roomNumber} onChange={e=>setRoomNumber(e.target.value.replace(/\D/g,"").slice(0,20))} inputMode="numeric" pattern="[0-9]{1,20}" maxLength={20} required placeholder="e.g. 204" className="mt-2 w-full rounded-xl border border-[#b9c1b7] px-4 py-3 font-normal"/></label>
