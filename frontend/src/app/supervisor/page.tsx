@@ -14,6 +14,11 @@ type AssignedWork = {
   Status: string;
 };
 
+type Account = {
+  role: "resident" | "supervisor" | "owner";
+  status: string;
+};
+
 type SupervisorSection = "home" | "work" | "requests";
 
 function getSupervisorSection(): SupervisorSection {
@@ -32,6 +37,7 @@ function subscribeToSupervisorSection(onChange: () => void) {
 
 export default function SupervisorDashboard() {
   const [work, setWork] = useState<AssignedWork[]>([]);
+  const [accounts, setAccounts] = useState<Account[] | null>(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState("");
   const requestedSection = useSyncExternalStore(subscribeToSupervisorSection, getSupervisorSection, getServerSupervisorSection);
@@ -48,6 +54,7 @@ export default function SupervisorDashboard() {
     const result = await response.json();
     if (!response.ok) throw new Error(result.error || "Could not load assigned work.");
     setWork(result.complaints);
+    setAccounts(result.users);
   }, []);
 
   useEffect(() => {
@@ -56,7 +63,10 @@ export default function SupervisorDashboard() {
       .then(async response => {
         const result = await response.json();
         if (!response.ok) throw new Error(result.error || "Could not load assigned work.");
-        if (!cancelled) setWork(result.complaints);
+        if (!cancelled) {
+          setWork(result.complaints);
+          setAccounts(result.users);
+        }
       })
       .catch(reason => {
         if (!cancelled) setError(reason instanceof Error ? reason.message : "Could not load assigned work.");
@@ -107,6 +117,8 @@ export default function SupervisorDashboard() {
     }
   }
 
+  const activeCount = (role: Account["role"]) => accounts?.filter(account => account.role === role && account.status === "active").length ?? 0;
+
   return (
     <main className="relative isolate min-h-screen bg-[#f4f6f1]/90 px-5 py-9 pb-28 text-[#111827]">
       <AccountBackdrop />
@@ -116,20 +128,19 @@ export default function SupervisorDashboard() {
             <div>
               <p className="text-sm font-bold uppercase tracking-[0.18em] text-[#d9bd75]">Oliva Mens &amp; Colive</p>
               <h1 className="mt-3 text-3xl font-bold md:text-4xl">Supervisor dashboard</h1>
-              <p className="mt-2 text-white/75">Review assigned resident work and report completion to the owner.</p>
+              <p className="mt-2 text-white/75">Current active resident and supervisor accounts.</p>
             </div>
-            <ProfileMenu role="supervisor" />
+            <ProfileMenu role="supervisor" variant="more" />
           </div>
         </header>
 
         {error && <p role="alert" className="mt-5 rounded-xl bg-red-50 p-4 font-bold text-red-800">{error}</p>}
 
         {selectedSection === "home" && <section className="mt-8">
-          <h2 className="text-xl font-bold">Overview</h2>
-          <div className="mt-4 grid gap-4 sm:grid-cols-3">
-            <article className="rounded-2xl bg-white p-6 shadow-sm"><p className="text-sm font-medium text-[#667168]">Assigned work</p><p className="mt-2 text-3xl font-bold text-[#173d31]">{work.length}</p></article>
-            <article className="rounded-2xl bg-white p-6 shadow-sm"><p className="text-sm font-medium text-[#667168]">In progress</p><p className="mt-2 text-3xl font-bold text-[#173d31]">{work.filter(item => !["Completed - Pending Owner", "Closed"].includes(item.Status)).length}</p></article>
-            <article className="rounded-2xl bg-white p-6 shadow-sm"><p className="text-sm font-medium text-[#667168]">Sent to owner</p><p className="mt-2 text-3xl font-bold text-[#173d31]">{work.filter(item => item.Status === "Completed - Pending Owner").length}</p></article>
+          <h2 className="text-xl font-bold">Active accounts</h2>
+          <div className="mt-4 grid gap-4 sm:grid-cols-2">
+            <article className="rounded-2xl bg-white p-6 shadow-sm"><p className="text-sm font-medium text-[#667168]">Active residents</p><p className="mt-2 text-3xl font-bold text-[#173d31]">{accounts === null || error ? "—" : activeCount("resident")}</p></article>
+            <article className="rounded-2xl bg-white p-6 shadow-sm"><p className="text-sm font-medium text-[#667168]">Active supervisors</p><p className="mt-2 text-3xl font-bold text-[#173d31]">{accounts === null || error ? "—" : activeCount("supervisor")}</p></article>
           </div>
         </section>}
 
