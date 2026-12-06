@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
 import { ArrowLeft, Download, Search, UserX } from "lucide-react";
+import OwnerTaskbar, { type OwnerSection } from "@/components/OwnerTaskbar";
 
 type UserRow = {
   userId: string;
@@ -55,7 +56,7 @@ export default function OwnerUsersPage() {
   const initialView = useSyncExternalStore(subscribeToDirectoryNavigation, getDirectoryView, getServerDirectoryView);
   const [tabOverride, setTabOverride] = useState<ViewTab | null>(null);
   const tab = tabOverride ?? initialView;
-  const [role, setRole] = useState<"owner" | "supervisor">("owner");
+  const [role, setRole] = useState<"" | "owner" | "supervisor">("");
   const [search, setSearch] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState("");
@@ -181,11 +182,19 @@ export default function OwnerUsersPage() {
   ];
   const filteredPayments = payments.filter(row => matches(row.Resident, row["Login ID"], row.Amount, row.Status));
   const filteredRequests = requests.filter(row => matches(row.Supervisor, row.Item, row.Details, row.Status));
+  const activeSection: OwnerSection = tab === "payments"
+    ? "payments"
+    : tab === "complaints"
+      ? "complaints"
+      : tab === "requests"
+        ? "supervisor-activity"
+        : "residents";
 
   return (
     <main className="min-h-screen bg-[#f4f6f1] px-5 py-9 text-[#111827]">
       <div className="mx-auto max-w-6xl">
         <Link href={role === "supervisor" ? "/supervisor" : "/owner"} className="flex items-center gap-2 text-sm font-bold text-[#173d31]"><ArrowLeft size={17}/>Back to dashboard</Link>
+        {role === "owner" && <OwnerTaskbar active={activeSection} />}
         <section className="mt-7 rounded-3xl bg-white p-6 shadow-xl md:p-8">
           <div className="flex flex-wrap items-start justify-between gap-4">
             <div><h1 className="text-3xl font-bold">{role === "supervisor" ? "Supervisor account directory" : "Management"}</h1><p className="mt-2 text-[#4b5563]">Resident and supervisor details, account status, and work updates.</p></div>
