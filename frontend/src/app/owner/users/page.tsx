@@ -5,6 +5,7 @@ import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
 import { ArrowLeft, Download, Search, UserX } from "lucide-react";
 import AccountTaskbar from "@/components/AccountTaskbar";
 import AccountBackdrop from "@/components/AccountBackdrop";
+import ProfileMenu from "@/components/ProfileMenu";
 
 type UserRow = {
   userId: string;
@@ -54,6 +55,7 @@ export default function OwnerUsersPage() {
   const [complaints, setComplaints] = useState<ReportRecord[]>([]);
   const [payments, setPayments] = useState<ReportRecord[]>([]);
   const [requests, setRequests] = useState<ReportRecord[]>([]);
+  const [recordsLoaded, setRecordsLoaded] = useState(false);
   const initialView = useSyncExternalStore(subscribeToDirectoryNavigation, getDirectoryView, getServerDirectoryView);
   const [tabOverride, setTabOverride] = useState<ViewTab | null>(null);
   const tab = tabOverride ?? initialView;
@@ -74,6 +76,7 @@ export default function OwnerUsersPage() {
     setPayments(result.payments);
     setRequests(result.requests);
     setRole(result.role);
+    setRecordsLoaded(true);
   }, []);
 
   useEffect(() => {
@@ -88,6 +91,7 @@ export default function OwnerUsersPage() {
         setPayments(result.payments);
         setRequests(result.requests);
         setRole(result.role);
+        setRecordsLoaded(true);
       })
       .catch(reason => {
         if (!cancelled) setError(reason instanceof Error ? reason.message : "Could not load management records.");
@@ -167,6 +171,8 @@ export default function OwnerUsersPage() {
   const normalizedSearch = search.trim().toLowerCase();
   const matches = (...values: unknown[]) => values.some(value => String(value ?? "").toLowerCase().includes(normalizedSearch));
   const activeResidents = users.filter(user => user.role === "resident" && user.status === "active" && matches(user.fullName, user.username, user.phone, user.email, user.roomNumber));
+  const activeResidentCount = users.filter(user => user.role === "resident" && user.status === "active").length;
+  const activeSupervisorCount = users.filter(user => user.role === "supervisor" && user.status === "active").length;
   const removedResidents = users.filter(user => user.role === "resident" && user.status !== "active" && matches(user.fullName, user.username, user.phone, user.email, user.roomNumber));
   const inactiveOrHeldResidents = users.filter(user => user.role === "resident" && user.status !== "active").length;
   const supervisors = users.filter(user => user.role === "supervisor" && matches(user.fullName, user.username, user.phone, user.email));
@@ -198,9 +204,16 @@ export default function OwnerUsersPage() {
         <section className="mt-7 rounded-3xl bg-white p-6 shadow-xl md:p-8">
           <div className="flex flex-wrap items-start justify-between gap-4">
             <div><h1 className="text-3xl font-bold">{role === "supervisor" ? "Supervisor account directory" : "Management"}</h1><p className="mt-2 text-[#4b5563]">Resident and supervisor details, account status, and work updates.</p></div>
-            {role === "owner" && <a href="/api/owner/users?format=xlsx" className="inline-flex items-center gap-2 rounded-xl bg-[#173d31] px-4 py-3 font-bold text-white"><Download size={18}/>Export Excel report</a>}
+            <div className="flex items-center gap-3">
+              {role === "owner" && <a href="/api/owner/users?format=xlsx" className="inline-flex items-center gap-2 rounded-xl bg-[#173d31] px-4 py-3 font-bold text-white"><Download size={18}/>Export Excel report</a>}
+              {taskbarRole && <ProfileMenu role={taskbarRole} variant="more" />}
+            </div>
           </div>
           {error&&<p className="mt-6 rounded-xl bg-red-50 p-4 font-bold text-red-800">{error}</p>}
+          {role === "owner" && tab === "residents" && <section aria-label="Active account totals" className="mt-6 grid gap-3 sm:grid-cols-2">
+            <article className="rounded-xl bg-[#f4f6f1] p-4"><p className="text-sm font-medium text-[#667168]">Active residents</p><p className="mt-1 text-2xl font-bold text-[#173d31]">{error ? "—" : recordsLoaded ? activeResidentCount : "…"}</p></article>
+            <article className="rounded-xl bg-[#f4f6f1] p-4"><p className="text-sm font-medium text-[#667168]">Active supervisors</p><p className="mt-1 text-2xl font-bold text-[#173d31]">{error ? "—" : recordsLoaded ? activeSupervisorCount : "…"}</p></article>
+          </section>}
           <label className="mt-6 flex items-center gap-3 rounded-xl border border-[#b9c1b7] px-4">
             <Search size={18} className="shrink-0 text-[#667168]" />
             <input value={search} onChange={event => setSearch(event.target.value)} className="w-full py-3 outline-none" placeholder="Search accounts, residents, or work" aria-label="Search account directory" />

@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { ArrowLeft, Eye, EyeOff } from "lucide-react";
 import AccountTaskbar from "@/components/AccountTaskbar";
 import AccountBackdrop from "@/components/AccountBackdrop";
+import ProfileMenu from "@/components/ProfileMenu";
 
 type Role = "resident" | "supervisor" | "owner";
 
@@ -31,7 +32,10 @@ export default function ManageUsersPage() {
       <AccountBackdrop />
       <div className="relative z-10 mx-auto max-w-6xl">
         <div className="mx-auto max-w-2xl">
-          <Link href="/dashboard" className="flex items-center gap-2 text-sm font-bold text-[#173d31]"><ArrowLeft size={17}/>Back to dashboard</Link>
+          <div className="flex items-center justify-between gap-4">
+            <Link href="/owner/users?view=residents" className="flex items-center gap-2 text-sm font-bold text-[#173d31]"><ArrowLeft size={17}/>Back to residents</Link>
+            {actorRole === "owner" && <ProfileMenu role="owner" variant="more" />}
+          </div>
           <section className="mt-7 rounded-3xl bg-white p-8 shadow-xl">
             <h1 className="text-3xl font-bold">Create an account</h1><p className="mt-2 text-[#4b5563]">Create resident, supervisor, or owner credentials. Supervisor accounts are limited to five and owner accounts to two.</p>
             {actorRole !== "owner" && <p role="alert" className="mt-5 rounded-xl bg-red-50 p-4 text-sm font-bold text-red-800">Only the owner can create accounts.</p>}

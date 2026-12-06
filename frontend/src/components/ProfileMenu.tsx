@@ -44,10 +44,10 @@ export default function ProfileMenu({ role, variant = "profile" }: ProfileMenuPr
       </button>
       {open && (
         <div className="absolute right-0 top-14 z-50 w-60 rounded-2xl border border-[#dfe3dc] bg-white p-2 text-[#111827] shadow-2xl">
+          <Link href="/account" onClick={() => setOpen(false)} className="flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left text-sm font-bold hover:bg-[#edf3e8]">
+            <Settings size={17} />My profile
+          </Link>
           {!isMoreMenu && <>
-            <Link href="/account" onClick={() => setOpen(false)} className="flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left text-sm font-bold hover:bg-[#edf3e8]">
-              <Settings size={17} />My profile
-            </Link>
             {["owner", "supervisor"].includes(role) && (
               <Link href="/owner/users" onClick={() => setOpen(false)} className="flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left text-sm font-bold hover:bg-[#edf3e8]">
                 <Users size={17} />Account directory

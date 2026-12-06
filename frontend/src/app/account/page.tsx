@@ -6,6 +6,7 @@ import { ArrowLeft, Eye, EyeOff } from "lucide-react";
 import LogoutButton from "@/components/LogoutButton";
 import AccountTaskbar, { type AccountRole } from "@/components/AccountTaskbar";
 import AccountBackdrop from "@/components/AccountBackdrop";
+import ProfileMenu from "@/components/ProfileMenu";
 
 export default function AccountPage() {
   const [username, setUsername] = useState("");
@@ -87,7 +88,10 @@ export default function AccountPage() {
       <AccountBackdrop />
       <div className="relative z-10 mx-auto max-w-6xl">
         <section className="mx-auto max-w-xl rounded-3xl bg-white p-6 shadow-xl md:p-8">
-          <Link href={role === "owner" ? "/owner" : role === "supervisor" ? "/supervisor" : "/dashboard"} className="flex items-center gap-2 text-sm font-bold text-[#173d31]"><ArrowLeft size={17} />Back to dashboard</Link>
+          <div className="flex items-center justify-between gap-4">
+            <Link href={role === "owner" ? "/owner" : role === "supervisor" ? "/supervisor" : "/dashboard"} className="flex items-center gap-2 text-sm font-bold text-[#173d31]"><ArrowLeft size={17} />Back to dashboard</Link>
+            {taskbarRole && <ProfileMenu role={taskbarRole} variant="more" />}
+          </div>
           <h1 className="mt-7 text-3xl font-bold">My account</h1>
           <p className="mt-2 text-sm text-[#667168]">Update your login details or create a recovery code for your account.</p>
           {loading ? <p className="mt-6 text-sm text-[#667168]">Loading account…</p> : (
@@ -123,7 +127,7 @@ export default function AccountPage() {
           {message && <p role="status" className="mt-4 rounded-xl bg-[#edf3e8] p-3 text-sm font-bold text-[#173d31]">{message}</p>}
         </section>
       </div>
-      {taskbarRole && <AccountTaskbar role={taskbarRole} active="profile" />}
+      {taskbarRole && <AccountTaskbar role={taskbarRole} />}
     </main>
   );
 }

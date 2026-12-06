@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { ArrowLeft, MessageSquare } from "lucide-react";
 import AccountTaskbar from "@/components/AccountTaskbar";
 import AccountBackdrop from "@/components/AccountBackdrop";
+import ProfileMenu from "@/components/ProfileMenu";
 
 type Complaint = {
   id: string;
@@ -43,9 +44,12 @@ export default function MyComplaintsPage() {
     <main className="relative isolate min-h-screen bg-transparent px-5 py-8 pb-28 text-[#111827]">
       <AccountBackdrop />
       <div className="relative z-10 mx-auto max-w-3xl">
-        <Link href="/dashboard" className="flex items-center gap-2 text-sm font-bold text-[#173d31]">
-          <ArrowLeft size={17} />Back to dashboard
-        </Link>
+        <div className="flex items-center justify-between gap-4">
+          <Link href="/dashboard" className="flex items-center gap-2 text-sm font-bold text-[#173d31]">
+            <ArrowLeft size={17} />Back to dashboard
+          </Link>
+          <ProfileMenu role="resident" variant="more" />
+        </div>
         <section className="mt-8 rounded-[28px] bg-white p-7 shadow-xl shadow-[#173d31]/5 md:p-10">
           <div className="flex flex-wrap items-center justify-between gap-4">
             <div>
