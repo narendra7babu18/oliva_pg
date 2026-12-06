@@ -53,12 +53,12 @@ html { scroll-behavior: smooth; }
   to { transform: translateY(-18px) scale(1.06); }
 }
 
-.login-photo-drift {
+.pg-photo-drift {
   animation: loginPhotoFloat 18s ease-in-out infinite alternate;
   will-change: transform;
 }
 
-.login-photo-drift:nth-of-type(even) {
+.pg-photo-drift:nth-of-type(even) {
   animation-delay: -8s;
   animation-duration: 22s;
 }
@@ -69,7 +69,7 @@ html { scroll-behavior: smooth; }
 }
 
 @supports (animation-timeline: scroll()) {
-  .login-photo-scroll {
+  .pg-photo-scroll {
     animation: loginPhotoScroll linear both;
     animation-timeline: scroll(root block);
     animation-range: 0% 100%;
@@ -84,8 +84,8 @@ html { scroll-behavior: smooth; }
     transition-duration: 0.01ms !important;
   }
 
-  .login-photo-drift,
-  .login-photo-scroll {
+  .pg-photo-drift,
+  .pg-photo-scroll {
     animation: none !important;
   }
 }

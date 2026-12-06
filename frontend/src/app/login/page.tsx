@@ -86,16 +86,16 @@ export default function LoginPage() {
   return (
     <main className="relative isolate grid min-h-screen overflow-hidden bg-[#173d31] lg:grid-cols-[.82fr_1.18fr]">
       <div aria-hidden="true" className="pointer-events-none absolute inset-0 z-0 overflow-hidden">
-        <div className="login-photo-drift login-photo-scroll absolute -left-[8%] top-[-7%] h-[36vh] w-[48vw] -rotate-6 overflow-hidden rounded-[2rem] opacity-40 shadow-2xl md:h-[48vh] md:w-[34vw]">
+        <div className="pg-photo-drift pg-photo-scroll absolute -left-[8%] top-[-7%] h-[36vh] w-[48vw] -rotate-6 overflow-hidden rounded-[2rem] opacity-40 shadow-2xl md:h-[48vh] md:w-[34vw]">
           <Image src="/images/oliva-pg/building/exterior.png" alt="" fill sizes="(max-width: 768px) 48vw, 34vw" className="object-cover"/>
         </div>
-        <div className="login-photo-drift login-photo-scroll absolute -right-[12%] top-[8%] h-[36vh] w-[48vw] rotate-6 overflow-hidden rounded-[2rem] opacity-35 shadow-2xl md:h-[48vh] md:w-[34vw]">
+        <div className="pg-photo-drift pg-photo-scroll absolute -right-[12%] top-[8%] h-[36vh] w-[48vw] rotate-6 overflow-hidden rounded-[2rem] opacity-35 shadow-2xl md:h-[48vh] md:w-[34vw]">
           <Image src="/images/oliva-pg/bedrooms/premium-room.png" alt="" fill sizes="(max-width: 768px) 48vw, 34vw" className="object-cover"/>
         </div>
-        <div className="login-photo-drift login-photo-scroll absolute -bottom-[14%] left-[12%] h-[42vh] w-[48vw] rotate-3 overflow-hidden rounded-[2rem] opacity-35 shadow-2xl md:h-[52vh] md:w-[32vw]">
+        <div className="pg-photo-drift pg-photo-scroll absolute -bottom-[14%] left-[12%] h-[42vh] w-[48vw] rotate-3 overflow-hidden rounded-[2rem] opacity-35 shadow-2xl md:h-[52vh] md:w-[32vw]">
           <Image src="/images/oliva-pg/reception/lounge.png" alt="" fill sizes="(max-width: 768px) 48vw, 32vw" className="object-cover"/>
         </div>
-        <div className="login-photo-drift login-photo-scroll absolute -bottom-[12%] right-[4%] h-[38vh] w-[48vw] -rotate-3 overflow-hidden rounded-[2rem] opacity-35 shadow-2xl md:h-[48vh] md:w-[32vw]">
+        <div className="pg-photo-drift pg-photo-scroll absolute -bottom-[12%] right-[4%] h-[38vh] w-[48vw] -rotate-3 overflow-hidden rounded-[2rem] opacity-35 shadow-2xl md:h-[48vh] md:w-[32vw]">
           <Image src="/images/oliva-pg/dining/hall.png" alt="" fill sizes="(max-width: 768px) 48vw, 32vw" className="object-cover"/>
         </div>
         <div className="absolute inset-0 bg-[#173d31]/60"/>

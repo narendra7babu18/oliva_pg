@@ -2,7 +2,7 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { ArrowRight, BedDouble, Building2, MapPin, Phone, ShieldCheck, Sparkles, Wifi } from "lucide-react";
 
 const features = [
@@ -61,11 +61,6 @@ const residentServices = [
 export default function Home() {
   const [slide, setSlide] = useState(0);
 
-  useEffect(() => {
-    const timer = window.setInterval(() => setSlide(current => (current + 1) % galleryPhotos.length), 3500);
-    return () => window.clearInterval(timer);
-  }, []);
-
   return (
     <main className="min-h-screen bg-[#f7f8f4] text-[#17231d]">
       <nav className="fixed inset-x-0 top-0 z-50 border-b border-white/15 bg-[#173d31]/95 text-white backdrop-blur">
@@ -87,8 +82,21 @@ export default function Home() {
         </div>
       </nav>
       <section className="relative flex min-h-[680px] items-center overflow-hidden bg-[#173d31] pt-24 md:pt-28">
-        <div aria-hidden="true" className="absolute right-0 top-24 h-72 w-72 rounded-full bg-[#d9bd75]/10 blur-3xl" />
-        <div className="relative mx-auto grid w-full max-w-7xl items-center gap-10 px-5 py-16 md:grid-cols-[1.15fr_.85fr] lg:px-8 lg:py-20">
+        <div aria-hidden="true" className="pointer-events-none absolute inset-0 z-0 overflow-hidden">
+          <div className="pg-photo-drift pg-photo-scroll absolute -left-[8%] top-[-12%] h-[70vh] w-[50vw] -rotate-6 overflow-hidden rounded-[2rem] opacity-35 shadow-2xl">
+            <Image src="/images/oliva-pg/building/exterior.png" alt="" fill loading="eager" sizes="50vw" className="object-cover"/>
+          </div>
+          <div className="pg-photo-drift pg-photo-scroll absolute -right-[8%] top-[4%] h-[62vh] w-[42vw] rotate-6 overflow-hidden rounded-[2rem] opacity-30 shadow-2xl">
+            <Image src="/images/oliva-pg/bedrooms/premium-room.png" alt="" fill sizes="42vw" className="object-cover"/>
+          </div>
+          <div className="pg-photo-drift pg-photo-scroll absolute -bottom-[38%] left-[24%] h-[70vh] w-[46vw] rotate-3 overflow-hidden rounded-[2rem] opacity-30 shadow-2xl">
+            <Image src="/images/oliva-pg/reception/lounge.png" alt="" fill sizes="46vw" className="object-cover"/>
+          </div>
+          <div className="absolute inset-0 bg-[#173d31]/55"/>
+          <div className="absolute inset-0 bg-gradient-to-r from-[#173d31]/25 via-[#173d31]/20 to-[#0d241d]/40"/>
+        </div>
+        <div aria-hidden="true" className="absolute right-0 top-24 z-0 h-72 w-72 rounded-full bg-[#d9bd75]/10 blur-3xl" />
+        <div className="relative z-10 mx-auto grid w-full max-w-7xl items-center gap-10 px-5 py-16 md:grid-cols-[1.15fr_.85fr] lg:px-8 lg:py-20">
           <div className="relative order-2 md:order-1">
             <div className="relative aspect-[16/10] overflow-hidden rounded-[28px] border border-white/15 bg-white/10 shadow-2xl">
               {galleryPhotos.map((photo, index) => (
